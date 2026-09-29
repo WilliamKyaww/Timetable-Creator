@@ -1,0 +1,565 @@
+/* Responsive adjustments. Desktop-first; breakpoints at 1280, 1024, 768, 640. */
+
+.app-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+  color: var(--text-tertiary);
+}
+
+.app-loading__spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.noscript {
+  padding: var(--space-8);
+  text-align: center;
+}
+
+.topbar .topbar__search-toggle {
+  display: none;
+}
+
+@media (max-width: 1280px) {
+  .dash-next { grid-column: span 6; }
+  .dash-today { grid-column: span 6; }
+  .dash-tasks { grid-column: span 6; }
+  .dash-upcoming { grid-column: span 6; }
+  .dash-progress { grid-column: 1 / -1; }
+
+  .dash-progress .card__body {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-5);
+  }
+
+  .dash-progress__percent,
+  .dash-progress__stats {
+    margin: 0;
+  }
+}
+
+/* Tablet and below: the sidebar becomes a drawer ------------------------- */
+
+@media (max-width: 1023px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'topbar'
+      'main';
+  }
+
+  .topbar {
+    padding-left: var(--space-2);
+  }
+
+  .topbar .topbar__menu {
+    display: inline-grid;
+  }
+
+  .topbar__brand {
+    width: auto;
+  }
+
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(300px, 86vw);
+    padding-top: var(--space-4);
+    background: var(--bg-app);
+    border-right: 1px solid var(--border);
+    box-shadow: var(--shadow-lg);
+    transform: translateX(-102%);
+    visibility: hidden;
+    transition: transform var(--duration-slow) var(--ease-out), visibility 0s linear var(--duration-slow);
+  }
+
+  .app.is-nav-open .sidebar {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--duration-slow) var(--ease-out);
+  }
+
+  .sidebar-backdrop:not([hidden]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: var(--backdrop);
+    animation: fade-in var(--duration) ease-out;
+  }
+
+  .main {
+    margin-left: var(--panel-inset);
+  }
+
+  .view {
+    --view-pad-top: var(--space-5);
+    --view-pad-x: var(--space-5);
+    padding-bottom: var(--space-8);
+  }
+
+  .calendar-day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calendar-day__side {
+    max-height: none;
+  }
+
+  .calendar-day .timegrid {
+    min-height: 480px;
+  }
+
+  .module-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .module-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Single column: title first, then properties, then the longer fields. */
+  .task-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+
+  .task-form__main {
+    display: contents;
+  }
+
+  .task-form__main > * {
+    order: 2;
+  }
+
+  .task-form__main > .field:first-child {
+    order: 0;
+  }
+
+  .task-form__side {
+    order: 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .task-form__side > .field:first-child,
+  .task-form__side > .field:has([data-tag-mount]),
+  .task-form__meta {
+    grid-column: 1 / -1;
+  }
+
+  .dash-welcome__steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Small tablets and large phones ------------------------------------------ */
+
+@media (max-width: 768px) {
+  :root {
+    --timegrid-gutter: 46px;
+    --timegrid-min-col: 104px;
+    --hour-height: 52px;
+  }
+
+  .dash-grid > .card {
+    grid-column: 1 / -1;
+  }
+
+  .dash-progress .card__body {
+    display: block;
+  }
+
+  .dash-progress__percent {
+    margin-bottom: var(--space-3);
+  }
+
+  .dash-progress__stats {
+    margin-top: var(--space-4);
+  }
+
+  .mini-week {
+    overflow-x: auto;
+    grid-template-columns: 34px repeat(7, minmax(84px, 1fr));
+    padding-bottom: 4px;
+  }
+
+  .planner-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .notes-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .notes-view .notes-editor {
+    display: none;
+  }
+
+  .notes-view.has-selection .notes-list {
+    display: none;
+  }
+
+  .notes-view.has-selection .notes-editor {
+    display: flex;
+  }
+
+  .notes-editor__back {
+    display: inline-grid;
+  }
+
+  .notes-view.has-selection .view-header {
+    display: none;
+  }
+
+  .shortcut-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .type-row {
+    grid-template-columns: 28px minmax(0, 1fr) 110px 28px;
+  }
+
+  .type-row__count {
+    display: none;
+  }
+}
+
+/* Phones ------------------------------------------------------------------ */
+
+@media (max-width: 640px) {
+  :root {
+    --topbar-height: 52px;
+  }
+
+  body {
+    font-size: var(--text-md);
+  }
+
+  .topbar {
+    gap: var(--space-1);
+    padding-right: var(--space-2);
+  }
+
+  .topbar__brand span:last-child {
+    display: none;
+  }
+
+  .topbar__search {
+    display: none;
+  }
+
+  .topbar .topbar__search-toggle {
+    display: inline-grid;
+  }
+
+  .topbar.is-searching .topbar__search {
+    display: block;
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    z-index: 70;
+    max-width: none;
+  }
+
+  .topbar [data-action='quick-add'] span {
+    display: none;
+  }
+
+  .topbar [data-action='quick-add'] {
+    width: var(--control-height);
+    padding: 0;
+  }
+
+  .topbar .topbar__shortcuts {
+    display: none;
+  }
+
+  .main {
+    margin: 0;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  .view {
+    --view-pad-top: var(--space-4);
+    --view-pad-x: var(--space-4);
+    padding-bottom: var(--space-8);
+  }
+
+  .view--fill {
+    padding-bottom: var(--space-3);
+  }
+
+  .view-header {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-bottom: var(--space-4);
+  }
+
+  .view-header__title {
+    font-size: var(--text-xl);
+  }
+
+  .view-header__subtitle {
+    font-size: var(--text-sm);
+  }
+
+  .view-header__actions {
+    width: 100%;
+  }
+
+  .view-header__actions .btn--primary {
+    margin-left: auto;
+  }
+
+  .toolbar__title {
+    order: -1;
+    width: 100%;
+    font-size: var(--text-md);
+  }
+
+  .toolbar__spacer {
+    display: none;
+  }
+
+  .toolbar__filters {
+    flex-wrap: wrap;
+  }
+
+  .filter-strip .chip-row,
+  .module-legend {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 2px;
+  }
+
+  .filter-strip__divider {
+    display: none;
+  }
+
+  .calendar-filters .chip-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 2px;
+  }
+
+  /* Views that normally fill the panel scroll naturally on phones. */
+  .view--fill {
+    height: auto;
+    min-height: 100%;
+  }
+
+  .timegrid {
+    min-height: 70vh;
+    max-height: calc(100dvh - 120px);
+  }
+
+  .month__grid {
+    grid-template-rows: repeat(var(--weeks), minmax(72px, auto));
+  }
+
+  .month {
+    --month-item-h: 18px;
+  }
+
+  .calendar-bar__title {
+    order: -1;
+    width: 100%;
+    font-size: var(--text-xl);
+  }
+
+  .calendar-bar__actions {
+    margin-left: auto;
+  }
+
+  .month__cell {
+    padding: 3px 2px;
+  }
+
+  .month__date {
+    min-width: 22px;
+    height: 22px;
+    font-size: var(--text-xs);
+  }
+
+  .month-item {
+    padding: 0 3px;
+    font-size: 10px;
+  }
+
+  .month-item__time,
+  .month__add {
+    display: none;
+  }
+
+  .month__weekday {
+    padding: 6px 4px;
+    text-align: center;
+  }
+
+  .board {
+    grid-auto-columns: minmax(270px, 86vw);
+    scroll-snap-type: x mandatory;
+    min-height: 60vh;
+  }
+
+  .board-col {
+    scroll-snap-align: start;
+  }
+
+  .task-filters__search {
+    flex: 1;
+    width: auto;
+  }
+
+  .task-filters .task-filters__toggle {
+    display: inline-flex;
+  }
+
+  .task-filters:not(.is-open) .select,
+  .task-filters:not(.is-open) [data-action='clear-filters'] {
+    display: none;
+  }
+
+  .task-filters .select--inline {
+    flex: 1 1 140px;
+    max-width: none;
+  }
+
+  .dash-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .dash-hero__title {
+    font-size: var(--text-2xl);
+  }
+
+  .dash-clock {
+    display: none;
+  }
+
+  .planner-days {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .module-class {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'when' 'time' 'title' 'place';
+  }
+
+  .setting-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  .setting-row__control {
+    align-items: flex-start;
+  }
+
+  .form-grid,
+  .form-grid--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .task-form__side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Full-screen dialogs on phones; confirmations become bottom sheets. */
+  .modal {
+    padding: 0;
+  }
+
+  .modal .modal__panel {
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .modal--sm {
+    padding: var(--space-3);
+  }
+
+  .modal--sm[open] {
+    place-items: end center;
+  }
+
+  .modal--sm .modal__panel {
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+  }
+
+  .modal__footer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .modal__footer .btn {
+    flex: 1;
+  }
+
+  .modal__footer .modal__footer-start {
+    flex-basis: 100%;
+  }
+
+  .modal__hint {
+    display: none;
+  }
+
+  .toast-region {
+    inset: auto var(--space-3) var(--space-3) var(--space-3);
+    width: auto;
+  }
+
+  .toast-region:popover-open {
+    align-items: stretch;
+  }
+
+  /* Larger touch targets */
+  .icon-btn--xs {
+    width: 30px;
+    height: 30px;
+  }
+
+  .task-card__menu,
+  .subtask__remove,
+  .goal__remove {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .task-card__menu,
+  .subtask__remove,
+  .goal__remove,
+  .month__add {
+    opacity: 1;
+  }
+}

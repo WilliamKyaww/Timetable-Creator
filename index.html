@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Termwise</title>
+  <meta name="description" content="Termwise — a student timetable, calendar, planner and task manager that runs entirely in your browser.">
+  <meta name="theme-color" content="#e8e8e4">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+  <script>
+    // Apply the saved theme before first paint to avoid a light-mode flash.
+    (function () {
+      var setting = 'system';
+      try { setting = localStorage.getItem('termwise:theme') || 'system'; } catch (e) {}
+      var dark = setting === 'dark' || (setting === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/timegrid.css">
+  <link rel="stylesheet" href="css/views/dashboard.css">
+  <link rel="stylesheet" href="css/views/calendar.css">
+  <link rel="stylesheet" href="css/views/planner.css">
+  <link rel="stylesheet" href="css/views/tasks.css">
+  <link rel="stylesheet" href="css/views/modules.css">
+  <link rel="stylesheet" href="css/views/notes.css">
+  <link rel="stylesheet" href="css/views/settings.css">
+  <link rel="stylesheet" href="css/responsive.css">
+
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <button type="button" class="icon-btn topbar__menu" data-action="toggle-nav" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"></button>
+      <a class="topbar__brand" href="#/dashboard" aria-label="Termwise home">
+        <span class="brand-mark" data-brand-mark></span>
+        <span>Termwise</span>
+      </a>
+      <div class="topbar__search" data-search></div>
+      <div class="topbar__actions">
+        <button type="button" class="icon-btn topbar__search-toggle" data-action="open-search" aria-label="Search"></button>
+        <div class="topbar__history" role="group" aria-label="Undo and redo">
+          <button type="button" class="icon-btn" data-action="undo" aria-label="Undo" disabled></button>
+          <button type="button" class="icon-btn" data-action="redo" aria-label="Redo" disabled></button>
+        </div>
+        <button type="button" class="btn btn--primary" data-action="quick-add" aria-haspopup="menu" aria-expanded="false"></button>
+        <button type="button" class="icon-btn" data-action="toggle-theme" aria-label="Toggle dark mode"></button>
+        <button type="button" class="icon-btn topbar__shortcuts" data-action="shortcuts" aria-label="Keyboard shortcuts"></button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+    <div class="sidebar-backdrop" data-action="close-nav" hidden></div>
+
+    <main class="main" id="main" tabindex="-1" aria-busy="true">
+      <div class="app-loading" role="status">
+        <span class="app-loading__spinner" aria-hidden="true"></span>
+        Loading your planner…
+      </div>
+    </main>
+  </div>
+
+  <div id="toast-region" class="toast-region" popover="manual" role="region" aria-label="Notifications" aria-live="polite"></div>
+
+  <noscript>
+    <p class="noscript">Termwise needs JavaScript enabled to run.</p>
+  </noscript>
+</body>
+</html>

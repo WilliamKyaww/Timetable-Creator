@@ -1,0 +1,243 @@
+/* Weekly planner. */
+
+.planner-header {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.planner-header__nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.planner-top {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.planner-goals__progress {
+  margin-bottom: var(--space-3);
+}
+
+.goal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border-radius: var(--radius-sm);
+}
+
+.goal:hover {
+  background: var(--surface-hover);
+}
+
+.goal .check-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.goal.is-done .check-label span {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+}
+
+.goal__remove {
+  opacity: 0;
+}
+
+.goal:hover .goal__remove,
+.goal__remove:focus-visible {
+  opacity: 1;
+}
+
+.inline-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-tertiary);
+}
+
+.inline-add svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.inline-add .input {
+  flex: 1;
+}
+
+.planner-backlog .card__body {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.planner-backlog__empty {
+  padding: var(--space-2) 0;
+}
+
+.task-row__grip {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  margin-top: 2px;
+  color: var(--text-tertiary);
+  opacity: 0.6;
+}
+
+.task-row__grip svg {
+  width: 14px;
+  height: 14px;
+}
+
+.planner-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: var(--space-4);
+}
+
+.day-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+}
+
+.day-card.is-today {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), var(--shadow-sm);
+}
+
+.day-card.is-past .day-card__title {
+  color: var(--text-secondary);
+}
+
+.day-card__header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.day-card__title {
+  font-size: var(--text-md);
+}
+
+.day-card__date {
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.day-card__count {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+.day-card__section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+}
+
+.day-card__section + .day-card__section {
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.day-card__section--notes {
+  margin-top: auto;
+}
+
+.day-card__label {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.day-card__empty {
+  font-size: var(--text-sm);
+  color: var(--text-tertiary);
+}
+
+.day-events {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.day-event {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 6px;
+  margin-left: -6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.day-event:hover {
+  background: var(--surface-hover);
+}
+
+.day-event .colour-bar {
+  align-self: stretch;
+}
+
+.day-event__time {
+  flex-shrink: 0;
+  width: 44px;
+  color: var(--text-secondary);
+  font-weight: var(--weight-medium);
+}
+
+.day-event__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.planner-zone {
+  min-height: 8px;
+  border-radius: var(--radius);
+  transition: background var(--duration-fast), outline-color var(--duration-fast);
+}
+
+.planner-zone.is-drop-target {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  outline: 1.5px dashed color-mix(in srgb, var(--accent) 50%, transparent);
+  outline-offset: 2px;
+}
+
+.day-card__notes {
+  min-height: 56px;
+  background: var(--surface-sunken);
+  border-color: transparent;
+  font-size: var(--text-sm);
+}
+
+.day-card__notes:hover {
+  border-color: var(--border);
+}

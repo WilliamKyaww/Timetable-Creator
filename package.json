@@ -1,0 +1,14 @@
+{
+  "name": "termwise",
+  "version": "0.1.0",
+  "description": "A student timetable, calendar, planner and task manager that runs entirely in the browser.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "dev": "node scripts/serve.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

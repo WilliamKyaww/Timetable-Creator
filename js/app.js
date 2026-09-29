@@ -1,0 +1,70 @@
+// Application entry point.
+
+import { currentView, initRouter, registerView } from './core/router.js';
+import { initStore, onSaveError } from './core/store.js';
+import { initProfileSwitcher } from './components/profile-switcher.js';
+import { initSearch } from './ui/search.js';
+import { initShell } from './ui/shell.js';
+import { initShortcuts } from './ui/shortcuts.js';
+import { initTheme } from './ui/theme.js';
+import { initTooltips } from './ui/tooltip.js';
+import { initHistoryControls } from './ui/history.js';
+import { toast } from './ui/toast.js';
+import calendarView from './views/calendar.js';
+import dashboardView from './views/dashboard.js';
+import modulesView from './views/modules.js';
+import notesView from './views/notes.js';
+import plannerView from './views/planner.js';
+import settingsView from './views/settings.js';
+import tasksView from './views/tasks.js';
+import timetableView from './views/timetable.js';
+
+const TICK_INTERVAL_MS = 30 * 1000;
+
+/** Lets time-aware views refresh clocks, "now" lines and relative dates. */
+function startTicker() {
+  let lastMinute = new Date().getMinutes();
+  setInterval(() => {
+    const minute = new Date().getMinutes();
+    if (minute === lastMinute) return;
+    lastMinute = minute;
+    // Don't re-render underneath an open dialog, menu or drag.
+    if (document.querySelector('dialog[open]:not(.is-closing), .menu, .is-sorting, .is-dragging-event')) return;
+    currentView()?.tick?.();
+  }, TICK_INTERVAL_MS);
+}
+
+function start() {
+  const { corrupted, persistent } = initStore();
+  initTheme();
+  initShell();
+  initProfileSwitcher();
+  initTooltips();
+  initHistoryControls();
+  initSearch(document.querySelector('[data-search]'));
+
+  registerView('dashboard', dashboardView);
+  registerView('timetable', timetableView);
+  registerView('calendar', calendarView);
+  registerView('planner', plannerView);
+  registerView('tasks', tasksView);
+  registerView('modules', modulesView);
+  registerView('notes', notesView);
+  registerView('settings', settingsView);
+
+  const main = document.getElementById('main');
+  main.removeAttribute('aria-busy');
+  initRouter(main);
+  initShortcuts();
+  startTicker();
+
+  onSaveError((message) => toast(message, { type: 'error', duration: 8000 }));
+  if (corrupted) {
+    toast('Your saved data could not be read, so a fresh planner was started. The unreadable copy was kept in storage.', { type: 'error', duration: 10000 });
+  }
+  if (!persistent) {
+    toast('Browser storage is unavailable — changes will be lost when you close this tab.', { type: 'error', duration: 10000 });
+  }
+}
+
+start();

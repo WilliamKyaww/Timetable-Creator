@@ -1,0 +1,22 @@
+# Dependencies and tooling
+node_modules/
+*.log
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Environment files
+.env
+.env.*
+
+# Personal data — never commit.
+# Timetables, exported backups and source documents contain your schedule,
+# modules, lecturers, locations and notes. Keep them in /timetables/ or /private/.
+/timetables/
+/private/
+termwise-backup-*.json
+termwise-*.json
+*.pdf
