@@ -21,6 +21,7 @@ Termwise gives you one connected system for a university term. For example, you 
 - Overlapping events sit side by side
 - Click an empty slot to add a class there. Drag an event to move it, or drag its bottom edge to change its length (mouse). Every change can be undone.
 - Details view with **Edit**, **Duplicate** and **Delete**. For a weekly class you can skip a single week or delete every week.
+- **Apply to similar sessions:** if an event shares its name and type with other events (e.g. four "Gym" sessions across the week), the edit form offers an "Apply to all N sessions" switch (off by default). A new duration goes to every session, a moved start time shifts them all by the same amount, and changed details (location, module, colour, notes…) are copied. Each session keeps its own day. After dragging or resizing one of them, the toast offers **Apply to all** too. Either way it's one step to undo.
 - Weekly or one-off events. Weekly classes can follow **university teaching weeks** such as "Weeks 1-6, 8-11, 13", worked out from your term dates. Breaks like the Christmas vacation aren't counted, and the toolbar shows e.g. "Semester 1 · Week 5".
 - Every module has its own colour, starting from a set of well-separated defaults. You can recolour a module by clicking its chip in the module legend above the grid, from the module's page, or in the module form. Each change can be undone.
 - Every event type belongs to a **category**:

@@ -8,7 +8,9 @@ import {
 } from '../lib/dates.js';
 import { html } from '../lib/html.js';
 import { formatWeekList, parseWeekList, termForDate } from '../lib/weeks.js';
-import { createEvent, updateEvent, WEEKDAY_OPTIONS } from '../models/events.js';
+import {
+  createEvent, similarEvents, updateEvent, updateEventWithSimilar, WEEKDAY_OPTIONS,
+} from '../models/events.js';
 import { createEventType, getEventTypes, groupedEventTypes } from '../models/event-types.js';
 import { getModules, moduleLabel } from '../models/modules.js';
 import { getTerms } from '../models/terms.js';
@@ -231,6 +233,8 @@ export function openEventForm({ event = null, defaults = {}, onSaved } = {}) {
   const source = event || buildDefaults(defaults, settings);
   const isRecurring = source.recurrence.freq !== 'none';
   const referenceDate = defaults.referenceDate || source.date || todayISO();
+  // Other sessions with the same name and type, which the edit can also update.
+  const similarCount = isEdit ? similarEvents(event).length : 0;
 
   const modal = openModal({
     title: isEdit ? 'Edit event' : typeGroup(source.typeId) === CLASS_GROUP ? 'New class' : 'New event',
@@ -239,6 +243,13 @@ export function openEventForm({ event = null, defaults = {}, onSaved } = {}) {
     closeOnBackdrop: false,
     body: renderBody(source, isRecurring, settings),
     footer: html`
+      ${similarCount > 0 && html`
+        <div class="modal__footer-start">
+          <label class="check-label apply-similar" title="Each session keeps its own day. Changed details are copied, a moved start time shifts every session by the same amount, and a new duration is given to all of them.">
+            <input type="checkbox" class="switch" name="applyToSimilar">
+            <span>Apply to all ${similarCount + 1} “${event.title}” sessions</span>
+          </label>
+        </div>`}
       <button type="button" class="btn btn--secondary" data-modal-close>Cancel</button>
       <button type="submit" class="btn btn--primary">${isEdit ? 'Save changes' : 'Add event'}</button>`,
     isDirty: () => dirty.isDirty(),
@@ -425,8 +436,15 @@ export function openEventForm({ event = null, defaults = {}, onSaved } = {}) {
       payload.recurrence = { freq: 'none' };
     }
 
-    const saved = isEdit ? updateEvent(event.id, payload) : createEvent(payload);
-    toast(isEdit ? 'Event updated' : 'Event added successfully');
+    let saved;
+    if (isEdit && form.elements.namedItem('applyToSimilar')?.checked) {
+      const result = updateEventWithSimilar(event.id, payload);
+      saved = result.event;
+      toast(`Updated all ${result.count} “${saved.title}” sessions`);
+    } else {
+      saved = isEdit ? updateEvent(event.id, payload) : createEvent(payload);
+      toast(isEdit ? 'Event updated' : 'Event added successfully');
+    }
     dirty.reset();
     modal.close();
     onSaved?.(saved);

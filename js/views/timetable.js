@@ -1,6 +1,5 @@
 // Weekly timetable: classes only, or the full schedule filtered by category.
 
-import { fmtMinutes } from '../core/format.js';
 import { navigate } from '../core/router.js';
 import { getState } from '../core/store.js';
 import { CLASS_GROUP, EVENT_TYPE_GROUPS } from '../core/schema.js';
@@ -11,6 +10,7 @@ import {
 import { renderPreservingFocus } from '../lib/dom.js';
 import { html } from '../lib/html.js';
 import { openEventDetails } from '../components/event-details.js';
+import { saveMove } from '../components/event-move.js';
 import { openModuleColourMenu } from '../components/module-colour.js';
 import { profileSwitcherButton } from '../components/profile-switcher.js';
 import { teachingWeekBadge } from '../components/week-badge.js';
@@ -20,13 +20,12 @@ import {
 import { openEventForm } from '../forms/event-form.js';
 import { openModuleForm } from '../forms/module-form.js';
 import {
-  eventGroup, getEvent, getEventType, groupsInUse, isClass, isRecurring, moveEvent, restoreEvent,
+  eventGroup, getEventType, groupsInUse, isClass,
 } from '../models/events.js';
 import { getModule, getModules, moduleLabel } from '../models/modules.js';
 import { expandOccurrences } from '../models/occurrences.js';
 import { icon } from '../ui/icons.js';
 import { openMenu } from '../ui/menu.js';
-import { undoToast } from '../ui/toast.js';
 
 let el = null;
 let weekStart = null;
@@ -308,14 +307,6 @@ function handleClick(event) {
   }
 }
 
-function handleMove({ eventId, date, startMin, endMin }) {
-  const before = getEvent(eventId);
-  if (!before) return;
-  moveEvent(eventId, { date, startMin, endMin });
-  const when = `${formatDate(date, { weekday: 'short' })} ${fmtMinutes(startMin)}–${fmtMinutes(endMin)}`;
-  undoToast(isRecurring(before) ? `Moved every week to ${when}` : `Moved to ${when}`, () => restoreEvent(before));
-}
-
 export default {
   title: 'Timetable',
 
@@ -339,7 +330,7 @@ export default {
           typeId: defaultTypeId(),
         },
       }),
-      onMove: handleMove,
+      onMove: saveMove,
       refresh: render,
     });
     render();

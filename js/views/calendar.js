@@ -13,6 +13,7 @@ import { renderPreservingFocus } from '../lib/dom.js';
 import { html } from '../lib/html.js';
 import { groupBy } from '../lib/utils.js';
 import { openEventDetails } from '../components/event-details.js';
+import { saveMove } from '../components/event-move.js';
 import { bindTaskActions } from '../components/task-actions.js';
 import { renderTaskRow } from '../components/task-card.js';
 import {
@@ -20,16 +21,13 @@ import {
 } from '../components/time-grid.js';
 import { openEventForm } from '../forms/event-form.js';
 import { openTaskForm } from '../forms/task-form.js';
-import {
-  eventColour, eventGroup, getEvent, groupsInUse, isRecurring, moveEvent, restoreEvent,
-} from '../models/events.js';
+import { eventColour, eventGroup, groupsInUse } from '../models/events.js';
 import { getModule, getModules, moduleLabel } from '../models/modules.js';
 import { expandOccurrences } from '../models/occurrences.js';
 import { getDayNote } from '../models/planner.js';
 import { compareByUrgency, isDone } from '../models/tasks.js';
 import { options } from '../ui/forms.js';
 import { icon } from '../ui/icons.js';
-import { undoToast } from '../ui/toast.js';
 
 const MODES = [
   { id: 'month', label: 'Month' },
@@ -352,14 +350,6 @@ function handleChange(event) {
   render();
 }
 
-function handleMove({ eventId, date, startMin, endMin }) {
-  const before = getEvent(eventId);
-  if (!before) return;
-  moveEvent(eventId, { date, startMin, endMin });
-  const when = `${formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}, ${fmtMinutes(startMin)}`;
-  undoToast(isRecurring(before) ? `Moved every week to ${formatDate(date, { weekday: 'long' })}s at ${fmtMinutes(startMin)}` : `Moved to ${when}`, () => restoreEvent(before));
-}
-
 export default {
   title: 'Calendar',
 
@@ -373,7 +363,7 @@ export default {
     attachTimeGrid(el, {
       onOpen: (eventId, date) => openEventDetails(eventId, { date }),
       onCreate: ({ date, startMin }) => createEventOn(date, startMin),
-      onMove: handleMove,
+      onMove: saveMove,
       refresh: render,
     });
     render();

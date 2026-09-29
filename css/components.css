@@ -1343,7 +1343,7 @@ input[type='time']::-webkit-calendar-picker-indicator {
 .toast-region {
   position: fixed;
   inset: auto var(--space-5) var(--space-5) auto;
-  width: min(380px, calc(100vw - 32px));
+  width: min(460px, calc(100vw - 32px));
   margin: 0;
   padding: 0;
   border: 0;
@@ -1404,6 +1404,12 @@ input[type='time']::-webkit-calendar-picker-indicator {
   color: #aab2ff;
   font-weight: var(--weight-semibold);
   font-size: var(--text-sm);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.toast__action + .toast__action {
+  margin-left: -6px;
 }
 
 .toast__action:hover {

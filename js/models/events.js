@@ -1,6 +1,9 @@
 import { CLASS_GROUP, EVENT_TYPE_GROUPS, FALLBACK_COLOUR, normaliseEvent } from '../core/schema.js';
 import { getState, insertItem, setState, updateItem } from '../core/store.js';
-import { WEEKDAY_KEYS, formatDate, minutesToTime, weekdayKey } from '../lib/dates.js';
+import {
+  MINUTES_PER_DAY, WEEKDAY_KEYS, formatDate, minutesToTime, timeToMinutes, weekdayKey,
+} from '../lib/dates.js';
+import { clamp } from '../lib/utils.js';
 
 const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -129,6 +132,90 @@ export function moveEvent(id, { date, startMin, endMin }) {
   if (isRecurring(event)) changes.day = weekdayKey(date);
   else changes.date = date;
   return updateEvent(id, changes);
+}
+
+// Similar sessions --------------------------------------------------------------
+//
+// Sessions with the same name and type (e.g. every "Gym", every "Dissertation")
+// can be edited together. Each keeps its own day; the edit is mirrored:
+// changed details are copied, a moved start time shifts every session by the
+// same amount, and a changed duration is given to every session.
+
+const MIRRORED_FIELDS = ['title', 'typeId', 'moduleId', 'location', 'lecturer', 'notes', 'colour'];
+const MIRRORED_RECURRENCE = ['termId', 'weeks', 'startDate', 'endDate'];
+const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const titleKey = (title) => title.trim().toLowerCase();
+
+/** Other events with the same name and type as `event`. */
+export function similarEvents(event, state = getState()) {
+  return state.events.filter((other) => other.id !== event.id
+    && other.typeId === event.typeId
+    && titleKey(other.title) === titleKey(event.title));
+}
+
+/** The changes that make `sibling` mirror an edit from `before` to `after`. */
+function mirrorEdit(sibling, before, after) {
+  const patch = {};
+  for (const field of MIRRORED_FIELDS) {
+    if (!sameValue(before[field], after[field])) patch[field] = after[field];
+  }
+
+  const oldStart = timeToMinutes(before.startTime);
+  const newStart = timeToMinutes(after.startTime);
+  const oldDuration = timeToMinutes(before.endTime) - oldStart;
+  const newDuration = timeToMinutes(after.endTime) - newStart;
+  if (newStart !== oldStart || newDuration !== oldDuration) {
+    const siblingStart = timeToMinutes(sibling.startTime);
+    const duration = newDuration !== oldDuration ? newDuration : timeToMinutes(sibling.endTime) - siblingStart;
+    const start = clamp(siblingStart + newStart - oldStart, 0, MINUTES_PER_DAY - 1 - duration);
+    patch.startTime = minutesToTime(start);
+    patch.endTime = minutesToTime(start + duration);
+  }
+
+  if (isRecurring(sibling) && isRecurring(before) && isRecurring(after)
+    && MIRRORED_RECURRENCE.some((key) => !sameValue(before.recurrence[key], after.recurrence[key]))) {
+    patch.recurrence = {
+      ...sibling.recurrence,
+      ...Object.fromEntries(MIRRORED_RECURRENCE.map((key) => [key, after.recurrence[key]])),
+    };
+  }
+  return patch;
+}
+
+/** Applies several event edits as a single change (one undo step). */
+function commitEdits(edits, meta) {
+  const now = new Date().toISOString();
+  setState((state) => ({
+    events: state.events.map((event) => {
+      if (!edits.has(event.id)) return event;
+      return normaliseEvent({ ...event, ...edits.get(event.id), id: event.id, createdAt: event.createdAt, updatedAt: now }) || event;
+    }),
+  }), { collection: 'events', type: 'update', ...meta });
+}
+
+/** Saves an edit to one event and mirrors it onto all its similar sessions. */
+export function updateEventWithSimilar(id, changes) {
+  const before = getEvent(id);
+  if (!before) return { event: null, count: 0 };
+  const after = normaliseEvent({ ...before, ...changes, id, createdAt: before.createdAt }) || before;
+  const siblings = similarEvents(before);
+  const edits = new Map([[id, changes], ...siblings.map((sibling) => [sibling.id, mirrorEdit(sibling, before, after)])]);
+  commitEdits(edits, { id, label: `Edited ${siblings.length + 1} “${after.title}” sessions` });
+  return { event: getEvent(id), count: siblings.length + 1 };
+}
+
+/**
+ * Mirrors an edit that has already been saved (e.g. a drag in the timetable)
+ * onto the other similar sessions. Returns how many were updated.
+ */
+export function applyEditToSimilar(before, after) {
+  const siblings = similarEvents(before).filter((sibling) => sibling.id !== after.id);
+  if (!siblings.length) return 0;
+  commitEdits(new Map(siblings.map((sibling) => [sibling.id, mirrorEdit(sibling, before, after)])), {
+    id: after.id,
+    label: `Applied change to ${siblings.length} other “${after.title}” sessions`,
+  });
+  return siblings.length;
 }
 
 export function eventsForModule(moduleId) {

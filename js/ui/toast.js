@@ -42,9 +42,11 @@ function dismiss(toastEl) {
 /**
  * Shows a toast.
  * @param {string} message
- * @param {{type?: 'success'|'error'|'info', action?: {label: string, onClick: Function}, duration?: number}} [options]
+ * @param {{type?: 'success'|'error'|'info', action?: {label: string, onClick: Function},
+ *   actions?: {label: string, onClick: Function}[], duration?: number}} [options]
  */
-export function toast(message, { type = 'success', action = null, duration = DEFAULT_DURATION } = {}) {
+export function toast(message, { type = 'success', action = null, actions = [], duration = DEFAULT_DURATION } = {}) {
+  const buttons = action ? [action, ...actions] : actions;
   const el = getRegion();
   if (!el) return;
   const toastEl = document.createElement('div');
@@ -53,15 +55,15 @@ export function toast(message, { type = 'success', action = null, duration = DEF
   toastEl.innerHTML = html`
     <span class="toast__icon">${icon(ICONS[type] || 'info')}</span>
     <span class="toast__message">${message}</span>
-    ${action && html`<button type="button" class="toast__action">${action.label}</button>`}
+    ${buttons.map((button, index) => html`<button type="button" class="toast__action" data-toast-action="${index}">${button.label}</button>`)}
     <button type="button" class="toast__close" aria-label="Dismiss notification">${icon('x')}</button>
   `;
 
   toastEl.querySelector('.toast__close').addEventListener('click', () => dismiss(toastEl));
-  toastEl.querySelector('.toast__action')?.addEventListener('click', () => {
-    action.onClick();
+  toastEl.querySelectorAll('.toast__action').forEach((button) => button.addEventListener('click', () => {
+    buttons[Number(button.dataset.toastAction)].onClick();
     dismiss(toastEl);
-  });
+  }));
 
   let timer = setTimeout(() => dismiss(toastEl), duration);
   toastEl.addEventListener('mouseenter', () => clearTimeout(timer));
