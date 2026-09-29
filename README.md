@@ -92,7 +92,11 @@ Termwise gives you one connected system for a university term. For example, you 
 
 ## Running it locally
 
-The app uses native ES modules. Browsers only load those over `http://`, not by opening `index.html` directly from disk, so you need a local server. Use either of these:
+The app uses native ES modules. Browsers only load those over `http://`, not by opening `index.html` directly from disk, so you need a local server.
+
+**On Windows**, double-click **`Start Termwise.bat`**. It starts the server and opens Termwise in your browser. Keep the window it opens running while you use the app, and close it to stop. If Termwise is already running, the launcher just opens another tab. It uses Node.js if it's installed and falls back to Python.
+
+Otherwise, run either of these:
 
 ```bash
 # Node.js 18+ (no dependencies to install)
@@ -141,8 +145,9 @@ If your university numbers its teaching weeks differently, set the dates once in
 
 ```text
 index.html                 App shell (top bar, sidebar, main panel)
+Start Termwise.bat         Double-click launcher for Windows (starts the server, opens the browser)
 package.json               `npm start` script
-scripts/serve.mjs          Dev server with no dependencies
+scripts/serve.mjs          Dev server with no dependencies (`--open` also opens the browser)
 assets/                    Favicon and the Inter font (self-hosted, OFL licence)
 docs/screenshots/          Images used in this README
 timetables/                Ready-to-import timetables (Settings → Data → Import)
