@@ -9,7 +9,7 @@ import { openModal } from './modal.js';
 import { runCreateAction } from './quick-add.js';
 import { focusSearch } from './search.js';
 
-const NAV_KEYS = ['dashboard', 'timetable', 'calendar', 'planner', 'tasks', 'modules', 'notes', 'settings'];
+const NAV_KEYS = ['dashboard', 'timetable', 'calendar', 'planner', 'tasks', 'modules', 'progress', 'notes', 'settings'];
 
 const SHORTCUT_GROUPS = [
   {
@@ -93,7 +93,7 @@ export function initShortcuts() {
     } else if (key === '?') {
       event.preventDefault();
       openShortcutsDialog();
-    } else if (/^[1-8]$/.test(key)) {
+    } else if (/^[1-9]$/.test(key)) {
       navigate(NAV_KEYS[Number(key) - 1]);
     } else if (key === 'n' || key === 'N') {
       event.preventDefault();

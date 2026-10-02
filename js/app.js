@@ -15,6 +15,7 @@ import dashboardView from './views/dashboard.js';
 import modulesView from './views/modules.js';
 import notesView from './views/notes.js';
 import plannerView from './views/planner.js';
+import progressView from './views/progress.js';
 import settingsView from './views/settings.js';
 import tasksView from './views/tasks.js';
 import timetableView from './views/timetable.js';
@@ -49,6 +50,7 @@ function start() {
   registerView('planner', plannerView);
   registerView('tasks', tasksView);
   registerView('modules', modulesView);
+  registerView('progress', progressView);
   registerView('notes', notesView);
   registerView('settings', settingsView);
 

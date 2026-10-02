@@ -8,7 +8,8 @@
 // Stored document (version 2):
 //   { version, activeProfileId, profiles: [...], workspaces: { [profileId]: Workspace }, settings }
 // A workspace holds one person's events, tasks, modules, notes, event types,
-// planner entries and term dates. Settings are shared by all profiles.
+// planner entries, term dates and study progress. Settings are shared by all
+// profiles.
 
 import {
   WEEKDAY_KEYS, isValidISODate, isValidTime, minutesToTime, startOfWeek, timeToMinutes, weekdayKey,
@@ -18,7 +19,7 @@ import { asString, isPlainObject, parseTags, uid } from '../lib/utils.js';
 export const SCHEMA_VERSION = 3;
 export const APP_ID = 'termwise';
 export const DEFAULT_PROFILE_ID = 'profile_me';
-export const WORKSPACE_KEYS = ['events', 'tasks', 'modules', 'notes', 'eventTypes', 'planner', 'terms'];
+export const WORKSPACE_KEYS = ['events', 'tasks', 'modules', 'notes', 'eventTypes', 'planner', 'terms', 'progress'];
 
 export const TASK_STATUSES = [
   { id: 'todo', label: 'To do' },
@@ -38,6 +39,20 @@ export const TASK_KINDS = [
   { id: 'task', label: 'Task' },
   { id: 'assignment', label: 'Assignment' },
 ];
+
+// How far you've got with a lecture or workshop. Each stage includes the ones
+// before it, so one value per session is enough.
+export const STUDY_STAGES = [
+  { id: 'attended', label: 'Attended', hint: 'Went to it, or caught up on the recording' },
+  { id: 'reviewed', label: 'Reviewed', hint: 'Went back over the slides and your notes' },
+  { id: 'revised', label: 'Revised', hint: 'Made revision notes or flashcards' },
+  { id: 'tested', label: 'Tested', hint: 'Recalled it from memory or did practice questions' },
+  { id: 'confident', label: 'Confident', hint: 'You could explain it to someone else' },
+];
+// Stored instead of a stage for a session that was cancelled or didn't apply.
+export const SKIPPED_STAGE = 'skipped';
+export const MAX_LECTURES_PER_WEEK = 6;
+export const MAX_WORKSHOPS_PER_WEEK = 4;
 
 // Kept as an object so that future options (daily, fortnightly, monthly…) can
 // be added without changing the shape of stored events.
@@ -144,6 +159,7 @@ export function createDefaultWorkspace() {
     eventTypes: DEFAULT_EVENT_TYPES.map((type) => ({ ...type })),
     planner: { dayNotes: {}, weekGoals: {} },
     terms: [],
+    progress: {},
   };
 }
 
@@ -163,6 +179,25 @@ const ids = (list) => list.map((item) => item.id);
 const validDateOrNull = (value) => (isValidISODate(value) ? value : null);
 const validColourOrNull = (value) => (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null);
 const stamp = (value) => (typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : nowStamp());
+const intInRange = (value, fallback, min, max) => (Number.isInteger(value) && value >= min && value <= max ? value : fallback);
+const weekNumbers = (list) => (Array.isArray(list)
+  ? [...new Set(list.filter((week) => Number.isInteger(week) && week >= 1 && week <= 60))].sort((a, b) => a - b)
+  : []);
+
+/**
+ * A module's weekly teaching pattern for progress tracking, e.g. weeks 1–11
+ * with 2 lectures and 1 workshop. Null means "suggest one from the timetable";
+ * zero lectures and workshops means the module isn't tracked.
+ */
+function normaliseTeaching(raw) {
+  if (!isPlainObject(raw)) return null;
+  return {
+    termId: asString(raw.termId) || null,
+    weeks: weekNumbers(raw.weeks),
+    lectures: intInRange(raw.lectures, 0, 0, MAX_LECTURES_PER_WEEK),
+    workshops: intInRange(raw.workshops, 0, 0, MAX_WORKSHOPS_PER_WEEK),
+  };
+}
 
 export function normaliseModule(raw) {
   if (!isPlainObject(raw)) return null;
@@ -175,6 +210,7 @@ export function normaliseModule(raw) {
     lecturer: asString(raw.lecturer).trim(),
     colour: validColourOrNull(raw.colour) || AUTO_COLOUR_SEQUENCE[0],
     description: asString(raw.description),
+    teaching: normaliseTeaching(raw.teaching),
     createdAt: stamp(raw.createdAt),
     updatedAt: stamp(raw.updatedAt),
   };
@@ -198,9 +234,7 @@ export function normaliseRecurrence(raw, legacyRecurring = false) {
   const freq = oneOf(source.freq, ids(RECURRENCE_FREQUENCIES), legacyRecurring ? 'weekly' : 'none');
   if (freq === 'none') return { freq: 'none' };
   const termId = asString(source.termId) || null;
-  const weeks = termId && Array.isArray(source.weeks)
-    ? [...new Set(source.weeks.filter((week) => Number.isInteger(week) && week >= 1 && week <= 60))].sort((a, b) => a - b)
-    : [];
+  const weeks = termId ? weekNumbers(source.weeks) : [];
   return {
     freq,
     interval: Number.isInteger(source.interval) && source.interval > 0 ? source.interval : 1,
@@ -333,7 +367,6 @@ export function normaliseProfile(raw) {
 
 export function normaliseSettings(raw) {
   const source = isPlainObject(raw) ? raw : {};
-  const intInRange = (value, fallback, min, max) => (Number.isInteger(value) && value >= min && value <= max ? value : fallback);
   const settings = {
     theme: oneOf(source.theme, ['light', 'dark', 'system'], DEFAULT_SETTINGS.theme),
     weekStartsOn: oneOf(source.weekStartsOn, WEEK_START_OPTIONS, DEFAULT_SETTINGS.weekStartsOn),
@@ -371,6 +404,26 @@ function normalisePlanner(raw) {
     }
   }
   return { dayNotes, weekGoals };
+}
+
+const PROGRESS_KEY = /^\d{1,2}:[LW]\d$/;
+const PROGRESS_VALUES = new Set([...ids(STUDY_STAGES), SKIPPED_STAGE]);
+
+/**
+ * Study progress: { [moduleId]: { 'week:slot': stage } }, where the slot is
+ * L1, L2… for lectures and W1… for workshops, e.g. { '3:L2': 'reviewed' }.
+ * Sessions with no progress are simply absent.
+ */
+function normaliseProgress(raw, moduleIds) {
+  const progress = {};
+  if (!isPlainObject(raw)) return progress;
+  for (const [moduleId, entries] of Object.entries(raw)) {
+    if (!moduleIds.has(moduleId) || !isPlainObject(entries)) continue;
+    const clean = Object.fromEntries(Object.entries(entries)
+      .filter(([key, stage]) => PROGRESS_KEY.test(key) && PROGRESS_VALUES.has(stage)));
+    if (Object.keys(clean).length) progress[moduleId] = clean;
+  }
+  return progress;
 }
 
 function normaliseList(list, normaliser) {
@@ -464,6 +517,11 @@ export function normaliseWorkspace(input) {
       event.recurrence = { ...event.recurrence, termId: null, weeks: [] };
     }
   }
+  for (const module of modules.items) {
+    if (module.teaching?.termId && !termIds.has(module.teaching.termId)) {
+      module.teaching = { ...module.teaching, termId: null };
+    }
+  }
   for (const task of tasks.items) task.moduleId = validModule(task.moduleId);
   for (const note of notes.items) {
     note.moduleId = validModule(note.moduleId);
@@ -480,6 +538,7 @@ export function normaliseWorkspace(input) {
       eventTypes: types,
       planner: normalisePlanner(raw.planner),
       terms: terms.items,
+      progress: normaliseProgress(raw.progress, moduleIds),
     },
     dropped: modules.dropped + eventTypes.dropped + events.dropped + tasks.dropped + notes.dropped + terms.dropped,
   };

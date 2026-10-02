@@ -1,14 +1,50 @@
 {
   "name": "termwise",
+  "productName": "Termwise",
   "version": "0.1.0",
-  "description": "A student timetable, calendar, planner and task manager that runs entirely in the browser.",
+  "description": "A student timetable, calendar, planner and task manager for the desktop.",
+  "author": "Will",
   "private": true,
   "type": "module",
+  "main": "electron/main.js",
   "scripts": {
-    "start": "node scripts/serve.mjs",
-    "dev": "node scripts/serve.mjs"
+    "start": "electron .",
+    "dist": "electron-builder --win"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.12"
+  },
+  "devDependencies": {
+    "electron": "^44.5.1",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "io.github.williamkyaww.termwise",
+    "files": [
+      "index.html",
+      "css/**",
+      "js/**",
+      "assets/**",
+      "electron/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "electronLanguages": [
+      "en-GB",
+      "en-US"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Termwise"
+    }
   }
 }

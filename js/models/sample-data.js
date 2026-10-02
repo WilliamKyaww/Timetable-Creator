@@ -77,14 +77,35 @@ export function buildSampleData() {
     { id: uid('goal'), title: 'Start the HCI prototype', done: false },
   ];
 
+  // A 12-week term that is currently in week 4, so the Progress page has history.
+  const termStart = addDays(monday, -21);
+  const term = { id: uid('term'), name: 'Semester 1', startDate: termStart, endDate: addDays(termStart, 81), breaks: [] };
+
   return {
     modules: Object.values(mod).map((module) => ({ ...module, createdAt: stamp, updatedAt: stamp })),
     events,
     tasks,
     notes,
+    terms: [term],
     planner: {
       dayNotes: { [today]: 'Ask about the coursework extension after the lecture.' },
       weekGoals: { [weekKey(startOfWeek(today, getState().settings.weekStartsOn))]: goals },
+    },
+    // Lecture and workshop slots follow the timetable: e.g. the 2-hour Cloud
+    // Computing lecture is Lecture 1 (L1) and Lecture 2 (L2), its lab W1.
+    progress: {
+      [mod.algorithms.id]: {
+        '1:L1': 'tested', '1:L2': 'revised', '1:W1': 'reviewed',
+        '2:L1': 'reviewed', '2:L2': 'reviewed', '2:W1': 'attended',
+        '3:L1': 'attended', '3:L2': 'attended',
+        '4:L1': 'attended',
+      },
+      [mod.cloud.id]: {
+        '1:L1': 'confident', '1:L2': 'tested', '1:W1': 'revised',
+        '2:L1': 'reviewed', '2:L2': 'attended', '2:W1': 'skipped',
+        '3:L1': 'attended', '3:L2': 'attended', '3:W1': 'attended',
+      },
+      [mod.distributed.id]: { '1:L1': 'revised', '1:W1': 'reviewed', '2:L1': 'attended', '3:L1': 'attended', '3:W1': 'attended' },
     },
   };
 }

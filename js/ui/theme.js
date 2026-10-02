@@ -15,6 +15,8 @@ function applyTheme() {
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOURS[theme]);
   saveThemeHint(setting);
+  // Lets the desktop app match its title bar (see electron/preload.cjs).
+  window.termwiseDesktop?.setTheme(setting);
 }
 
 export function initTheme() {

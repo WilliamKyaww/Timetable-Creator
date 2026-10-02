@@ -36,17 +36,21 @@ export function updateModule(id, changes) {
 }
 
 /**
- * Deletes a module. Linked tasks and notes are kept but unlinked; linked
- * events are either deleted or unlinked depending on `deleteEvents`.
+ * Deletes a module and its study progress. Linked tasks and notes are kept but
+ * unlinked; linked events are either deleted or unlinked depending on `deleteEvents`.
  */
 export function deleteModule(id, { deleteEvents = false } = {}) {
   const unlink = (item) => (item.moduleId === id ? { ...item, moduleId: null } : item);
-  setState((state) => ({
-    modules: state.modules.filter((module) => module.id !== id),
-    events: deleteEvents
-      ? state.events.filter((event) => event.moduleId !== id)
-      : state.events.map(unlink),
-    tasks: state.tasks.map(unlink),
-    notes: state.notes.map(unlink),
-  }), { collection: 'modules', type: 'remove', id });
+  setState((state) => {
+    const { [id]: _removed, ...progress } = state.progress;
+    return {
+      modules: state.modules.filter((module) => module.id !== id),
+      events: deleteEvents
+        ? state.events.filter((event) => event.moduleId !== id)
+        : state.events.map(unlink),
+      tasks: state.tasks.map(unlink),
+      notes: state.notes.map(unlink),
+      progress,
+    };
+  }, { collection: 'modules', type: 'remove', id });
 }

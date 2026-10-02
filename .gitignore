@@ -1,5 +1,6 @@
-# Dependencies and tooling
+# Dependencies, tooling and built installers
 node_modules/
+dist/
 *.log
 
 # OS and editor files

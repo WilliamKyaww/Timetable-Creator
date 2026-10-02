@@ -1,5 +1,5 @@
 // Modules: overview grid and a per-module page pulling together its classes,
-// assignments, tasks and notes.
+// study progress, assignments, tasks and notes.
 
 import { fmtTimeRange } from '../core/format.js';
 import { navigate } from '../core/router.js';
@@ -12,6 +12,7 @@ import { html } from '../lib/html.js';
 import { pluralise } from '../lib/utils.js';
 import { openEventDetails } from '../components/event-details.js';
 import { openModuleColourMenu } from '../components/module-colour.js';
+import { bindProgressActions, renderProgressCard } from '../components/study-progress.js';
 import { bindTaskActions } from '../components/task-actions.js';
 import { dueBadge, renderTaskRow } from '../components/task-card.js';
 import { openEventForm } from '../forms/event-form.js';
@@ -216,6 +217,7 @@ function renderDetail(module) {
 
     <div class="module-layout">
       ${renderClasses(events)}
+      ${renderProgressCard(module, { variant: 'module' })}
       ${renderTaskSection({ title: 'Assignments & deadlines', iconName: 'flag', action: 'add-assignment', actionLabel: 'Add', tasks: assignments, emptyText: 'No assignments yet.' })}
       ${renderTaskSection({ title: 'Tasks', iconName: 'check-circle', action: 'add-task', actionLabel: 'Add task', tasks: otherTasks, emptyText: 'No open tasks.', collapsible: true })}
       ${renderNotes(notes)}
@@ -305,6 +307,7 @@ export default {
     container.append(el);
     el.addEventListener('click', handleClick);
     bindTaskActions(el);
+    bindProgressActions(el);
     moduleId = params[0] || null;
     render();
   },

@@ -129,6 +129,11 @@ export function mergeIntoActiveProfile(imported) {
     dayNotes: { ...source.planner.dayNotes, ...current.planner.dayNotes },
     weekGoals: { ...source.planner.weekGoals, ...current.planner.weekGoals },
   };
+  // Study progress you've already recorded wins over the file's.
+  workspace.progress = { ...source.progress };
+  for (const [moduleId, entries] of Object.entries(current.progress)) {
+    workspace.progress[moduleId] = { ...source.progress[moduleId], ...entries };
+  }
   replaceWorkspace(workspace, { label: 'Imported into profile' });
   return added;
 }

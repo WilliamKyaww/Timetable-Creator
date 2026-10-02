@@ -1,6 +1,6 @@
 # Termwise
 
-A student timetable, calendar, weekly planner and task manager in one place. It runs entirely in your browser, with no account, no backend and no build step.
+A student timetable, calendar, weekly planner and task manager in one place. It's a Windows desktop app with no account and no backend. Everything stays on your computer.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
@@ -64,7 +64,23 @@ Termwise gives you one connected system for a university term. For example, you 
 
 **Modules**
 - Name, code, lecturer, colour and description
-- A page for each module showing its weekly classes, upcoming one-off events, assignments and deadlines, tasks and notes, plus contact hours and the next deadline
+- A page for each module showing its weekly classes, study progress, upcoming one-off events, assignments and deadlines, tasks and notes, plus contact hours and the next deadline
+
+**Study progress**
+- Track every lecture and workshop, week by week, for each module. Each session moves along one ladder: **Attended → Reviewed → Revised → Tested → Confident**.
+  - Click a stage to set it. Click the current stage again to step back one.
+  - Each stage includes the ones before it, so there's one click per session rather than five checkboxes.
+  - A session that was cancelled can be marked **Didn't run** (⋯ menu), so it doesn't count.
+- **Only what's relevant now:**
+  - The current teaching week is shown in full.
+  - Earlier weeks are folded into one line, with a "to catch up" count for sessions you haven't attended.
+  - Future weeks stay hidden until you turn on **Show all weeks**, and then they appear greyed out.
+  - In reading week or a break, the card says when the module's next week starts.
+- Each module has a plan: its teaching weeks (e.g. "1-6, 8-11, 13") and its lectures and workshops per week. The plan is suggested from the timetable, and you can change it with **Plan**:
+  - Lecture-type classes count one lecture per hour, so a 2-hour lecture becomes Lecture 1 and Lecture 2.
+  - Other classes (workshops, labs, practicals, tutorials) count as one workshop each.
+- A summary per module: how many sessions so far, a bar showing how far along they are, and what to catch up on
+- On the **Progress** page (all modules) and on each module's page. Every change can be undone.
 
 **Notes**
 - Markdown editor that saves automatically, with a preview. Checklists in the preview can be ticked.
@@ -72,7 +88,7 @@ Termwise gives you one connected system for a university term. For example, you 
 - Search and filter within notes
 
 **Everywhere**
-- **Undo / redo** for every change: adding, editing, moving, completing or deleting classes, tasks, modules, notes, planner entries, settings and profiles, plus imports and "Clear all data". Use <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> or the arrows in the top bar.
+- **Undo / redo** for every change: adding, editing, moving, completing or deleting classes, tasks, modules, notes, planner entries, study progress, settings and profiles, plus imports and "Clear all data". Use <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> or the arrows in the top bar.
   - Inside a text field, <kbd>Ctrl</kbd>+<kbd>Z</kbd> is normal text undo.
   - Typing in notes counts as one step.
   - Switching profile isn't recorded as a change.
@@ -90,24 +106,35 @@ Termwise gives you one connected system for a university term. For example, you 
 | ![Tasks](docs/screenshots/tasks.png) | ![Planner](docs/screenshots/planner.png) |
 | ![Task details](docs/screenshots/task-details.png) | ![Dark mode](docs/screenshots/calendar-week-dark.png) |
 
-## Running it locally
+## Installing and running
 
-The app uses native ES modules. Browsers only load those over `http://`, not by opening `index.html` directly from disk, so you need a local server.
-
-**On Windows**, double-click **`Start Termwise.bat`**. It starts the server and opens Termwise in your browser. Keep the window it opens running while you use the app, and close it to stop. If Termwise is already running, the launcher just opens another tab. It uses Node.js if it's installed and falls back to Python.
-
-Otherwise, run either of these:
+Termwise runs in its own window using [Electron](https://www.electronjs.org/). It doesn't use a local server or port, so it never clashes with other projects on `localhost`. You need [Node.js](https://nodejs.org) 22.12 or newer to build it.
 
 ```bash
-# Node.js 18+ (no dependencies to install)
-npm start
-# → http://localhost:5173
-
-# or Python
-python -m http.server 5173
+npm install     # once, and again after pulling changes that touch package.json
 ```
 
-Any other static file server works too. To use a different port with the Node server, set `PORT`, e.g. `PORT=8080 npm start`.
+**Install it like a normal app:**
+
+```bash
+npm run dist    # builds dist\Termwise Setup <version>.exe
+```
+
+Run the installer in `dist\`. It installs for your Windows user only, so it doesn't need admin rights, and adds **Termwise** to the Start menu and the desktop. The installer isn't code-signed. Windows usually runs installers you built yourself without complaint, but if you copy one to another PC, SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**.
+
+After you change the code, run `npm run dist` again and reinstall. Your data isn't stored in the install folder, so it's kept.
+
+If the build stops with `EPERM: operation not permitted, rename …`, antivirus was scanning the new files. Just run `npm run dist` again.
+
+**While developing:**
+
+```bash
+npm start       # opens the app straight from the source files
+```
+
+Press <kbd>Ctrl</kbd>+<kbd>R</kbd> (or <kbd>F5</kbd>) to reload after editing HTML, CSS or JS. Restart `npm start` after editing `electron/main.js`. <kbd>F12</kbd> opens the developer tools.
+
+Only one Termwise window runs at a time, so two copies can't overwrite each other's data. Opening it again brings the existing window to the front. `npm start` and the installed app share the same data.
 
 **First run:** the dashboard walks you through adding modules, classes and deadlines. If you just want to explore, choose **Load sample data** on the dashboard or in **Settings → Data**. It creates a demo term based on today's date.
 
@@ -122,6 +149,14 @@ To load a file, go to **Settings → Data → Import** and choose one of:
 
 If your university numbers its teaching weeks differently, set the dates once in **Settings → Term dates** and every class follows.
 
+### Moving your data from the old browser version
+
+Termwise used to run in a browser at `http://localhost:5173`. That data stays in the browser, and the desktop app can't read it. To bring it across:
+
+1. Check out a commit from before the desktop app, e.g. `7e20154`, and run `npm start` there. Make sure nothing else is using port 5173 first: the browser keeps data per address, so another port shows an empty planner.
+2. Open `http://localhost:5173` in the browser you used before and choose **Settings → Data → Export**.
+3. Switch back to the latest code and open the desktop app. Go to **Settings → Data → Import** and choose **Replace all my data**.
+
 
 ## Keyboard shortcuts
 
@@ -133,24 +168,29 @@ If your university numbers its teaching weeks differently, set the dates once in
 | <kbd>N</kbd> | New task |
 | <kbd>C</kbd> | New class |
 | <kbd>E</kbd> | New personal event |
-| <kbd>1</kbd>–<kbd>8</kbd> | Go to Dashboard, Timetable, Calendar, Planner, Tasks, Modules, Notes or Settings |
+| <kbd>1</kbd>–<kbd>9</kbd> | Go to Dashboard, Timetable, Calendar, Planner, Tasks, Modules, Progress, Notes or Settings |
 | <kbd>←</kbd> / <kbd>→</kbd> | Previous / next week, month or day |
 | <kbd>T</kbd> | Jump to today |
 | <kbd>M</kbd> / <kbd>W</kbd> / <kbd>D</kbd> | Month, week or day view (calendar) |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Save the open form |
 | <kbd>Esc</kbd> | Close a dialog or menu |
 | <kbd>?</kbd> | Show all shortcuts |
+| <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> | Zoom in, zoom out, reset zoom |
+| <kbd>Ctrl</kbd>+<kbd>R</kbd> or <kbd>F5</kbd> | Reload the window |
+| <kbd>F12</kbd> | Developer tools |
 
 ## Project structure
 
 ```text
 index.html                 App shell (top bar, sidebar, main panel)
-Start Termwise.bat         Double-click launcher for Windows (starts the server, opens the browser)
-package.json               `npm start` script
-scripts/serve.mjs          Dev server with no dependencies (`--open` also opens the browser)
-assets/                    Favicon and the Inter font (self-hosted, OFL licence)
+package.json               Scripts (`npm start`, `npm run dist`) and the installer settings ("build")
+electron/
+  main.js                  Desktop shell: window, app:// protocol, shortcuts, links, single instance
+  preload.cjs              The small bridge the page can use (window.termwiseDesktop)
+assets/                    App icon, favicon and the Inter font (self-hosted, OFL licence)
 docs/screenshots/          Images used in this README
 timetables/                Ready-to-import timetables (Settings → Data → Import)
+dist/                      Built installer (git-ignored)
 
 css/
   tokens.css               Design tokens: colours (light/dark), type scale, spacing, radii, motion
@@ -163,6 +203,7 @@ css/
 
 js/
   app.js                   Entry point: starts the store, theme, shell, router and shortcuts
+  theme-boot.js            Applies the saved theme before first paint (no light flash)
   core/
     schema.js              Data model: constants, defaults, normalisers, import validation, migrations
     storage.js             The only module that touches localStorage
@@ -172,7 +213,7 @@ js/
     ui-prefs.js            View preferences for each device (filters, calendar mode)
   models/                  Domain logic, one file per record type
     events.js  occurrences.js  tasks.js  modules.js  notes.js  terms.js
-    event-types.js  planner.js  profiles.js  settings.js  sample-data.js
+    event-types.js  planner.js  progress.js  profiles.js  settings.js  sample-data.js
   lib/                     Pure helpers with no app state
     html.js                Tagged template that escapes everything by default
     dates.js  utils.js  dom.js  markdown.js
@@ -180,9 +221,10 @@ js/
     sortable.js            Drag-and-drop between lists using pointer events (mouse and touch)
   ui/                      App-wide UI: modal, toast, menu, forms, icons, search, shell, shortcuts, theme, quick-add
   components/              Pieces shared between views: time grid, task card, task actions, event details,
-                           profile switcher, module colour menu, import dialog
-  forms/                   Event, task and module forms
-  views/                   One module per page: dashboard, timetable, calendar, planner, tasks, modules, notes, settings
+                           profile switcher, module colour menu, import dialog, study progress card
+  forms/                   Event, task, module and teaching-plan forms
+  views/                   One module per page: dashboard, timetable, calendar, planner, tasks, modules, progress,
+                           notes, settings
 ```
 
 ### How it fits together
@@ -218,6 +260,7 @@ All data lives in one document. Each profile has its own **workspace**, and sett
       planner: { dayNotes: { '2026-09-29': '…' }, weekGoals: { '2026-09-28': [{ id, title, done }] } },
       terms: [{ id, name: 'Semester 1', startDate: '2026-09-28', endDate: '2027-02-05',
                 breaks: [{ startDate: '2026-12-21', endDate: '2027-01-10' }] }],
+      progress: { mod_…: { '3:L2': 'reviewed', '3:W1': 'skipped' } },  // teaching week : Lecture 2 / Workshop 1
     },
   },
   settings: { theme, weekStartsOn, dayStartHour, dayEndHour, timeInterval, timeFormat, showWeekends,
@@ -267,16 +310,21 @@ A task:
 }
 ```
 
-Modules have `{ id, name, code, lecturer, colour, description }`. Notes have `{ id, title, content, tags, moduleId, taskId, eventId, project, pinned, createdAt, updatedAt }`. Dates are stored as local `YYYY-MM-DD` strings and times as `HH:MM`, so they never shift between time zones.
+Modules have `{ id, name, code, lecturer, colour, description, teaching }`.
+- `teaching` is the plan for study progress, `{ termId, weeks: [1, 2, …], lectures: 2, workshops: 1 }`.
+- It's `null` while the plan is suggested from the timetable.
+- Zero lectures and workshops means the module isn't tracked.
+
+Study progress stores one stage per session: `attended`, `reviewed`, `revised`, `tested`, `confident`, or `skipped` for a session that didn't run. Sessions with no progress aren't stored. Notes have `{ id, title, content, tags, moduleId, taskId, eventId, project, pinned, createdAt, updatedAt }`. Dates are stored as local `YYYY-MM-DD` strings and times as `HH:MM`, so they never shift between time zones.
 
 ## Persistence, backup and restore
 
-- Data is saved to **localStorage** under `termwise:data` straight after every change. Several changes made at once are written together. Refreshing the page or restarting the browser keeps everything.
+- Data is saved to **localStorage** under `termwise:data` straight after every change. Several changes made at once are written together. Reloading or restarting the app keeps everything.
+- The app keeps localStorage in its own folder, `%APPDATA%\Termwise` (with the window size and position in `window-state.json`). Uninstalling or reinstalling doesn't remove it, and clearing your web browser's data doesn't touch it.
 - View preferences (calendar mode, filters) are stored separately under `termwise:ui`, and the theme under `termwise:theme` so it can be applied before the page first paints.
-- Changes made in another open tab are picked up automatically.
 - If the stored data is ever unreadable, Termwise starts a fresh planner **and keeps the unreadable copy** under a separate key rather than overwriting it.
 
-**Export:** *Settings → Data → Export* downloads every profile as `termwise-backup-YYYY-MM-DD.json`. *Settings → Profiles → Export* (download icon) saves a single profile, for example to share with a friend.
+**Export:** *Settings → Data → Export* saves every profile as `termwise-backup-YYYY-MM-DD.json`, and asks where to save it. *Settings → Profiles → Export* (download icon) saves a single profile, for example to share with a friend.
 
 ```json
 { "app": "termwise", "version": 2, "exportedAt": "…", "data": { "profiles": [], "workspaces": {}, "settings": {} } }
@@ -291,11 +339,19 @@ It also reports any invalid records it will skip. Version 1 backups and bare sta
 
 **Clear all data** removes every profile and all its data after you type `DELETE`. Your settings are kept.
 
-> localStorage belongs to one browser on one device. Export a backup regularly if you depend on the app, and before clearing your browser data.
+> Your data lives on this one computer. Export a backup regularly (for example into OneDrive) if you depend on the app.
 
-## Browser support and accessibility
+## Platform and accessibility
 
-Termwise targets current versions of Chrome, Edge, Firefox and Safari. It uses `<dialog>`, the Popover API, `color-mix()` and container queries.
+The app itself is plain HTML, CSS and JavaScript (ES modules, no framework, no build step). Electron's bundled Chromium runs it, so it can rely on `<dialog>`, the Popover API, `color-mix()` and container queries.
+
+The desktop shell (`electron/main.js`) serves the files from a private `app://termwise/` address rather than `file://`, which lets ES modules and localStorage work normally. It also:
+- keeps the page sandboxed with no Node.js access
+- opens links from notes in your default browser
+- denies permission requests
+- makes the Windows title bar follow the app's light/dark theme
+
+A Content-Security-Policy in `index.html` only allows the app's own scripts.
 
 Accessibility work includes:
 - Semantic landmarks, headings and labelled controls
@@ -326,4 +382,12 @@ The architecture leaves room for the following. None of these are implemented ye
 
 ## Renaming
 
-"Termwise" is just a working name. To rebrand, change it in `index.html` (the `<title>`, the top-bar brand and the `termwise:theme` key in the inline theme script), `js/core/router.js` (`APP_NAME`), and `APP_ID` in `js/core/schema.js`. Changing `APP_ID` also changes the storage keys, so export your data first.
+"Termwise" is just a working name. To rebrand, change it in these places:
+- `index.html`: the `<title>` and the top-bar brand
+- `js/theme-boot.js`: the `termwise:theme` key
+- `js/core/router.js`: `APP_NAME`
+- `js/core/schema.js`: `APP_ID`
+- `package.json`: `productName` and `build.appId`
+- `electron/main.js`: `ORIGIN` and `APP_ID`
+
+Changing `APP_ID`, `productName` or `ORIGIN` moves the stored data to a new place, so export your data first and import it again afterwards.

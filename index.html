@@ -3,21 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Termwise</title>
-  <meta name="description" content="Termwise — a student timetable, calendar, planner and task manager that runs entirely in your browser.">
+  <meta name="description" content="Termwise — a student timetable, calendar, planner and task manager for the desktop.">
   <meta name="theme-color" content="#e8e8e4">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 
-  <script>
-    // Apply the saved theme before first paint to avoid a light-mode flash.
-    (function () {
-      var setting = 'system';
-      try { setting = localStorage.getItem('termwise:theme') || 'system'; } catch (e) {}
-      var dark = setting === 'dark' || (setting === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    })();
-  </script>
+  <script src="js/theme-boot.js"></script>
 
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
@@ -29,6 +22,7 @@
   <link rel="stylesheet" href="css/views/planner.css">
   <link rel="stylesheet" href="css/views/tasks.css">
   <link rel="stylesheet" href="css/views/modules.css">
+  <link rel="stylesheet" href="css/views/progress.css">
   <link rel="stylesheet" href="css/views/notes.css">
   <link rel="stylesheet" href="css/views/settings.css">
   <link rel="stylesheet" href="css/responsive.css">

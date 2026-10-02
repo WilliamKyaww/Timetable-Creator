@@ -22,6 +22,7 @@ export const NAV_ITEMS = [
   { route: 'planner', label: 'Planner', icon: 'planner' },
   { route: 'tasks', label: 'Tasks', icon: 'tasks' },
   { route: 'modules', label: 'Modules', icon: 'modules' },
+  { route: 'progress', label: 'Progress', icon: 'chart' },
   { route: 'notes', label: 'Notes', icon: 'notes' },
   { route: 'settings', label: 'Settings', icon: 'settings' },
 ];
