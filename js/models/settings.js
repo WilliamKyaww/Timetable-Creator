@@ -18,14 +18,14 @@ export function updateSettings(changes) {
 
 /** Downloads every profile and the shared settings. */
 export function exportBackup() {
-  downloadFile(`termwise-backup-${todayISO()}.json`, serialiseBackup(getData()));
+  downloadFile(`temporal-backup-${todayISO()}.json`, serialiseBackup(getData()));
 }
 
 /** Downloads a single profile, e.g. to share a timetable with a friend. */
 export function exportProfile(profileId) {
   const profile = getState().profiles.find((item) => item.id === profileId);
   const slug = (profile?.name || 'profile').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'profile';
-  downloadFile(`termwise-${slug}-${todayISO()}.json`, serialiseBackup(profileBackup(profileId)));
+  downloadFile(`temporal-${slug}-${todayISO()}.json`, serialiseBackup(profileBackup(profileId)));
 }
 
 /** Replaces all data with an already validated state. */

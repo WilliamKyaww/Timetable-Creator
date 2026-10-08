@@ -31,8 +31,10 @@ export function closeActiveMenu() {
 
 /**
  * Opens a menu anchored to `anchor`.
- * Items: { label, icon?, hint?, danger?, checked?, swatch?, onSelect } | { separator: true } | { heading: 'Label' }
- *   | { swatches: [{ value, name }], selected, label, onSelect(value) } — a grid of colour choices.
+ * Items: { label, icon?, hint?, danger?, checked?, toggle?, disabled?, swatch?, onSelect } | { separator: true }
+ *   | { heading: 'Label' } | { swatches: [{ value, name }], selected, label, onSelect(value) } — a grid of colour choices.
+ * `checked` makes an item one of a set of choices; with `toggle` it is an on/off switch instead.
+ * A `disabled` item stays focusable (so its hint can explain why) but does nothing.
  */
 export function openMenu(anchor, items, { align = 'end', label = 'Options' } = {}) {
   if (activeMenu?.anchor === anchor) {
@@ -64,10 +66,12 @@ export function openMenu(anchor, items, { align = 'end', label = 'Options' } = {
         </div>`;
     }
     const index = actionable.push(item) - 1;
-    const role = item.checked === undefined ? 'menuitem' : 'menuitemradio';
+    let role = 'menuitem';
+    if (item.checked !== undefined) role = item.toggle ? 'menuitemcheckbox' : 'menuitemradio';
     return html`
       <button type="button" class="menu__item ${item.danger ? 'menu__item--danger' : ''}" role="${role}"
         ${item.checked !== undefined ? html`aria-checked="${item.checked ? 'true' : 'false'}"` : ''}
+        ${item.disabled ? html`aria-disabled="true"` : ''}
         data-index="${index}" tabindex="-1">
         ${item.icon && icon(item.icon)}
         ${item.swatch && html`<span class="dot" style="--dot: ${item.swatch}"></span>`}
@@ -109,7 +113,7 @@ export function openMenu(anchor, items, { align = 'end', label = 'Options' } = {
 
   menu.addEventListener('click', (event) => {
     const button = event.target.closest('.menu__item');
-    if (!button) return;
+    if (!button || button.getAttribute('aria-disabled') === 'true') return;
     const item = actionable[Number(button.dataset.index)];
     close();
     item?.onSelect?.();

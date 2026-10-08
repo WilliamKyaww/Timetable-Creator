@@ -4,11 +4,12 @@ import {
   describeMoment, isSimulated, onClockChange, useRealTime,
 } from '../core/clock.js';
 import { currentRoute, onRouteChange } from '../core/router.js';
-import { getState, subscribe } from '../core/store.js';
+import { subscribe } from '../core/store.js';
 import { $, renderPreservingFocus } from '../lib/dom.js';
 import { html } from '../lib/html.js';
 import { now, todayISO } from '../lib/dates.js';
 import { getModules } from '../models/modules.js';
+import { tasksOnActiveBoards } from '../models/tasks.js';
 import { updateSettings } from '../models/settings.js';
 import { openModuleForm } from '../forms/module-form.js';
 import { profileSwitcherButton } from '../components/profile-switcher.js';
@@ -38,7 +39,7 @@ const BRAND_MARK = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3
 
 function taskCounts() {
   const today = todayISO();
-  const open = getState().tasks.filter((task) => task.status !== 'done');
+  const open = tasksOnActiveBoards().filter((task) => task.status !== 'done');
   return { open: open.length, overdue: open.filter((task) => task.dueDate && task.dueDate < today).length };
 }
 

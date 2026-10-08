@@ -106,7 +106,7 @@ function uniqueName(name, taken) {
   return `${name} (${index})`;
 }
 
-const MERGED_COLLECTIONS = ['events', 'tasks', 'modules', 'notes', 'eventTypes', 'terms'];
+const MERGED_COLLECTIONS = ['events', 'tasks', 'boards', 'modules', 'notes', 'eventTypes', 'terms'];
 
 /**
  * Copies records from the imported document's active profile into the
@@ -125,6 +125,14 @@ export function mergeIntoActiveProfile(imported) {
     added[key] = fresh.length;
     workspace[key] = [...current[key], ...fresh];
   }
+  // Board names are unique, so an imported board that shares a name gets "(2)".
+  const boardNames = new Set(current.boards.map((board) => board.name));
+  workspace.boards = workspace.boards.map((board) => {
+    if (current.boards.includes(board)) return board;
+    const name = uniqueName(board.name, boardNames);
+    boardNames.add(name);
+    return name === board.name ? board : { ...board, name };
+  });
   workspace.planner = {
     dayNotes: { ...source.planner.dayNotes, ...current.planner.dayNotes },
     weekGoals: { ...source.planner.weekGoals, ...current.planner.weekGoals },

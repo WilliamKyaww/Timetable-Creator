@@ -1,11 +1,11 @@
 // Behaviour shared by every place that renders tasks: toggling completion,
 // opening details and the per-task options menu.
 
-import { TASK_STATUSES } from '../core/schema.js';
 import { addDays, todayISO } from '../lib/dates.js';
 import { openTaskForm } from '../forms/task-form.js';
+import { boardColumns } from '../models/boards.js';
 import {
-  deleteTask, getTask, isDone, setTaskStatus, statusLabel, toggleTaskDone, updateTask,
+  deleteTask, getTask, isDone, setTaskStatus, toggleTaskDone, updateTask,
 } from '../models/tasks.js';
 import { openMenu } from '../ui/menu.js';
 import { confirmDialog } from '../ui/modal.js';
@@ -41,13 +41,13 @@ export function openTaskMenu(anchor, id) {
   const today = todayISO();
   openMenu(anchor, [
     { heading: 'Move to' },
-    ...TASK_STATUSES.map((status) => ({
-      label: status.label,
-      checked: task.status === status.id,
+    ...boardColumns(task.boardId).map((column) => ({
+      label: column.name,
+      checked: task.status === column.id,
       onSelect: () => {
-        if (task.status === status.id) return;
-        setTaskStatus(id, status.id);
-        toast(`Moved to ${statusLabel(status.id)}`);
+        if (task.status === column.id) return;
+        setTaskStatus(id, column.id);
+        toast(`Moved to ${column.name}`);
       },
     })),
     { separator: true },

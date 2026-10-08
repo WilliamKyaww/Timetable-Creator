@@ -1,11 +1,14 @@
 // Detailed task view: create or edit every property of a task, including
-// subtasks, tags and linked notes.
+// subtasks, tags and linked notes. Tasks on an archived board open read-only.
 
 import { navigate } from '../core/router.js';
-import { TASK_KINDS, TASK_PRIORITIES, TASK_STATUSES } from '../core/schema.js';
+import { TASK_KINDS, TASK_PRIORITIES } from '../core/schema.js';
 import { getState } from '../core/store.js';
 import { formatDateTimeStamp, isValidISODate, isValidTime } from '../lib/dates.js';
 import { html } from '../lib/html.js';
+import {
+  activeBoards, boardColumns, defaultBoardId, getBoard, isBoardArchived,
+} from '../models/boards.js';
 import { getModules, moduleLabel } from '../models/modules.js';
 import { createNote, noteExcerpt, notesLinkedTo } from '../models/notes.js';
 import {
@@ -46,10 +49,15 @@ function linkedNotesMarkup(task) {
     </section>`;
 }
 
-function renderBody(task, isEdit) {
+function statusOptions(boardId, status) {
+  return options(boardColumns(boardId), status, { labelKey: 'name' });
+}
+
+function renderBody(task, { isEdit, readOnly }) {
   const modules = getModules();
+  const boards = activeBoards();
   const projectListId = uid('projects');
-  return html`
+  const form = html`
     <div class="task-form">
       <div class="task-form__main">
         <div class="field">
@@ -94,9 +102,14 @@ function renderBody(task, isEdit) {
               </label>`)}
           </div>
         </div>
+        ${boards.length > 1 && !readOnly && html`
+          <div class="field">
+            <label class="field__label" for="tf-board">Board</label>
+            <select class="select" id="tf-board" name="boardId">${options(boards.map((board) => ({ id: board.id, label: board.name })), task.boardId)}</select>
+          </div>`}
         <div class="field">
           <label class="field__label" for="tf-status">Status</label>
-          <select class="select" id="tf-status" name="status">${options(TASK_STATUSES, task.status)}</select>
+          <select class="select" id="tf-status" name="status">${statusOptions(task.boardId, task.status)}</select>
         </div>
         <div class="field">
           <label class="field__label" for="tf-priority">Priority</label>
@@ -138,6 +151,8 @@ function renderBody(task, isEdit) {
           </dl>`}
       </aside>
     </div>`;
+  // A disabled fieldset makes every control inside read-only in one go.
+  return readOnly ? html`<fieldset class="task-form__lock" disabled>${form}</fieldset>` : form;
 }
 
 /**
@@ -148,10 +163,12 @@ function renderBody(task, isEdit) {
  */
 export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
   const isEdit = Boolean(task);
+  const readOnly = isEdit && isBoardArchived(task.boardId);
   const source = task || {
     title: defaults.title || '',
     description: '',
     kind: defaults.kind || 'task',
+    boardId: getBoard(defaults.boardId) && !isBoardArchived(defaults.boardId) ? defaults.boardId : defaultBoardId(),
     status: defaults.status || 'todo',
     priority: defaults.priority || getState().settings.defaultPriority,
     dueDate: defaults.dueDate || null,
@@ -170,14 +187,18 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
     title: isEdit ? 'Task details' : newTitle,
     size: 'xl',
     form: true,
-    closeOnBackdrop: false,
+    closeOnBackdrop: readOnly,
     className: 'modal--task',
-    body: renderBody(source, isEdit),
-    footer: html`
-      ${isEdit && html`<div class="modal__footer-start"><button type="button" class="btn btn--danger-ghost" data-action="delete">${icon('trash')}Delete</button></div>`}
-      <span class="muted-text modal__hint"><kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">Enter</kbd> to save</span>
-      <button type="button" class="btn btn--secondary" data-modal-close>Cancel</button>
-      <button type="submit" class="btn btn--primary">${isEdit ? 'Save changes' : 'Create task'}</button>`,
+    body: renderBody(source, { isEdit, readOnly }),
+    footer: readOnly
+      ? html`
+        <span class="muted-text modal__hint modal__hint--archived">${icon('archive')}On the archived board “${getBoard(task.boardId)?.name}”. Restore the board to make changes.</span>
+        <button type="button" class="btn btn--secondary" data-modal-close>Close</button>`
+      : html`
+        ${isEdit && html`<div class="modal__footer-start"><button type="button" class="btn btn--danger-ghost" data-action="delete">${icon('trash')}Delete</button></div>`}
+        <span class="muted-text modal__hint"><kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">Enter</kbd> to save</span>
+        <button type="button" class="btn btn--secondary" data-modal-close>Cancel</button>
+        <button type="submit" class="btn btn--primary">${isEdit ? 'Save changes' : 'Create task'}</button>`,
     isDirty: () => dirty.isDirty(),
   });
 
@@ -226,6 +247,12 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
   });
 
   form.addEventListener('change', (event) => {
+    // Each board names its columns, so the status choices follow the board.
+    if (event.target.name === 'boardId') {
+      const status = field('status');
+      status.innerHTML = html`${statusOptions(event.target.value, status.value)}`.toString();
+      return;
+    }
     const id = event.target.dataset.subtaskToggle;
     if (!id) return;
     subtasks = subtasks.map((sub) => (sub.id === id ? { ...sub, done: event.target.checked } : sub));
@@ -267,6 +294,7 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (readOnly) return;
     const pending = form.querySelector('[data-subtask-new]');
     if (pending.value.trim()) addSubtask(pending);
 
@@ -280,6 +308,7 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
       title: value('title'),
       description: field('description').value,
       kind: readRadio(form, 'kind') || 'task',
+      boardId: value('boardId') || source.boardId,
       status: value('status'),
       priority: value('priority'),
       dueDate: value('dueDate') || null,

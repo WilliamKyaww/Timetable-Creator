@@ -58,7 +58,7 @@ function render() {
     </div>
 
     ${noTerm && tracked.length > 0 && html`
-      <p class="progress-banner">${icon('info')}<span>Termwise doesn't know which week it is yet. Add your term dates in <a href="#/settings/terms">Settings → Term dates</a>.</span></p>`}
+      <p class="progress-banner">${icon('info')}<span>Temporal doesn't know which week it is yet. Add your term dates in <a href="#/settings/terms">Settings → Term dates</a>.</span></p>`}
 
     ${modules.length === 0
       ? html`<div class="card"><div class="empty">

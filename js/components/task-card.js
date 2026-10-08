@@ -43,17 +43,20 @@ export function progressBar(task) {
     </div>`;
 }
 
-/** Kanban card. Wrap in a list with data-drop-zone to make it draggable. */
-export function renderTaskCard(task) {
+/**
+ * Kanban card. Wrap in a list with data-drop-zone to make it draggable.
+ * A read-only card (on an archived board) can be opened but not changed or dragged.
+ */
+export function renderTaskCard(task, { readOnly = false } = {}) {
   const done = isDone(task);
   return html`
-    <article class="task-card ${done ? 'is-done' : ''} ${isOverdue(task) ? 'is-overdue' : ''} priority-edge--${task.priority}"
-      data-drag-id="${task.id}" data-task-id="${task.id}">
+    <article class="task-card ${done ? 'is-done' : ''} ${isOverdue(task) ? 'is-overdue' : ''} ${readOnly ? 'is-read-only' : ''} priority-edge--${task.priority}"
+      ${readOnly ? '' : html`data-drag-id="${task.id}"`} data-task-id="${task.id}">
       <div class="task-card__top">
         <input type="checkbox" class="checkbox checkbox--round checkbox--success" data-toggle-task="${task.id}"
-          ${done ? 'checked' : ''} aria-label="Mark “${task.title}” as ${done ? 'not done' : 'done'}">
+          ${done ? 'checked' : ''} ${readOnly ? 'disabled' : ''} aria-label="Mark “${task.title}” as ${done ? 'not done' : 'done'}">
         <button type="button" class="task-card__title" data-open-task="${task.id}">${task.title}</button>
-        <button type="button" class="icon-btn icon-btn--xs task-card__menu" data-task-menu="${task.id}" aria-label="Options for “${task.title}”">${icon('more')}</button>
+        ${!readOnly && html`<button type="button" class="icon-btn icon-btn--xs task-card__menu" data-task-menu="${task.id}" aria-label="Options for “${task.title}”">${icon('more')}</button>`}
       </div>
       ${task.moduleId && html`<div class="task-card__module">${moduleBadge(task.moduleId)}</div>`}
       <div class="task-card__meta">
@@ -62,15 +65,17 @@ export function renderTaskCard(task) {
         ${priorityBadge(task.priority)}
       </div>
       ${progressBar(task)}
-      <div class="task-card__footer">
-        ${task.tags.length > 0 && html`<div class="task-card__tags">${task.tags.map((tag) => html`<span class="tag">#${tag}</span>`)}</div>`}
-        <div class="task-card__actions">
-          <button type="button" class="task-card__action task-card__action--edit" data-open-task="${task.id}" data-no-drag
-            aria-label="Edit “${task.title}”" title="Edit">${icon('edit')}</button>
-          <button type="button" class="task-card__action task-card__action--delete" data-delete-task="${task.id}" data-no-drag
-            aria-label="Delete “${task.title}”" title="Delete">${icon('trash')}</button>
-        </div>
-      </div>
+      ${(task.tags.length > 0 || !readOnly) && html`
+        <div class="task-card__footer">
+          ${task.tags.length > 0 && html`<div class="task-card__tags">${task.tags.map((tag) => html`<span class="tag">#${tag}</span>`)}</div>`}
+          ${!readOnly && html`
+            <div class="task-card__actions">
+              <button type="button" class="task-card__action task-card__action--edit" data-open-task="${task.id}" data-no-drag
+                aria-label="Edit “${task.title}”" title="Edit">${icon('edit')}</button>
+              <button type="button" class="task-card__action task-card__action--delete" data-delete-task="${task.id}" data-no-drag
+                aria-label="Delete “${task.title}”" title="Delete">${icon('trash')}</button>
+            </div>`}
+        </div>`}
     </article>`;
 }
 

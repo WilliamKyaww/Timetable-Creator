@@ -222,8 +222,8 @@ export function renderDeveloperSection() {
           <div class="setting-row__text">
             <label class="setting-row__label" for="set-sim-time">Simulate date & time</label>
             <p class="setting-row__description">Try time-based features, like the dashboard’s next class or the current teaching week, on another day.
-              The clock keeps running from the time you set, until you choose real time or restart Termwise.</p>
-            ${isSimulated() && html`<p class="settings-sim__status">${icon('clock')}Termwise thinks it’s ${describeMoment(current)}.</p>`}
+              The clock keeps running from the time you set, until you choose real time or restart Temporal.</p>
+            ${isSimulated() && html`<p class="settings-sim__status">${icon('clock')}Temporal thinks it’s ${describeMoment(current)}.</p>`}
           </div>
           <div class="setting-row__control settings-sim__controls">
             <input type="datetime-local" class="input input--sm" id="set-sim-time" value="${value}">

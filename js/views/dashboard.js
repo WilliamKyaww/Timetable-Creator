@@ -15,7 +15,9 @@ import { renderTaskRow } from '../components/task-card.js';
 import { layoutOverlaps, visibleRange } from '../components/time-grid.js';
 import { eventColour, getEventType, isClass } from '../models/events.js';
 import { expandOccurrences, upcomingOccurrences } from '../models/occurrences.js';
-import { compareByUrgency, createTask, isDone, weekTaskStats } from '../models/tasks.js';
+import {
+  compareByUrgency, createTask, isDone, tasksOnActiveBoards, weekTaskStats,
+} from '../models/tasks.js';
 import { icon } from '../ui/icons.js';
 import { runCreateAction } from '../ui/quick-add.js';
 import { loadSampleData } from '../models/sample-data.js';
@@ -53,7 +55,7 @@ function inMinutes(minutes) {
 
 /** Tasks still to do today: due or planned for today and not done (overdue ones are counted separately). */
 function openTasksToday(today) {
-  return getState().tasks.filter((task) => !isDone(task) && (task.dueDate === today || task.plannedDate === today));
+  return tasksOnActiveBoards().filter((task) => !isDone(task) && (task.dueDate === today || task.plannedDate === today));
 }
 
 /** "You have 2 classes and no tasks remaining today", counting classes that haven't started yet. */
@@ -91,7 +93,7 @@ function renderWelcome() {
       <div class="dash-welcome__intro">
         <span class="empty__icon">${icon('sparkles')}</span>
         <div>
-          <h2>Welcome to Termwise</h2>
+          <h2>Welcome to Temporal</h2>
           <p>Set up your term in three steps. Everything is stored privately on this computer.</p>
         </div>
       </div>
@@ -179,7 +181,7 @@ function renderToday(todayOccs, at) {
 }
 
 function renderTodayTasks(today) {
-  const tasks = getState().tasks.filter((task) => {
+  const tasks = tasksOnActiveBoards().filter((task) => {
     if (isDone(task)) return task.plannedDate === today || task.dueDate === today || task.completedAt?.slice(0, 10) === today;
     return task.dueDate === today || task.plannedDate === today || (task.dueDate && task.dueDate < today);
   });
@@ -229,10 +231,10 @@ function renderProgress(days) {
 
 function upcomingItems(today) {
   const state = getState();
-  const deadlines = state.tasks
+  const deadlines = tasksOnActiveBoards(state)
     .filter((task) => task.kind === 'assignment' && !isDone(task) && task.dueDate && task.dueDate <= addDays(today, UPCOMING_DEADLINE_DAYS))
     .sort(compareByUrgency);
-  const tasks = state.tasks
+  const tasks = tasksOnActiveBoards(state)
     .filter((task) => task.kind === 'task' && !isDone(task) && task.dueDate && task.dueDate > today && task.dueDate <= addDays(today, UPCOMING_TASK_DAYS))
     .sort(compareByUrgency);
   const classes = expandOccurrences(state.events, addDays(today, 1), addDays(today, 7)).filter(isUniversity);
@@ -356,7 +358,7 @@ function render() {
   const upcoming = upcomingOccurrences(state.events, { days: 7, now: at });
   // Remaining means not started yet; a class in progress shows as "Now" in the cards below.
   const classesLeft = todayOccs.filter((occ) => isUniversity(occ) && occ.startMin > minute);
-  const overdue = state.tasks.filter((task) => !isDone(task) && task.dueDate && task.dueDate < today).length;
+  const overdue = tasksOnActiveBoards(state).filter((task) => !isDone(task) && task.dueDate && task.dueDate < today).length;
   const isEmpty = !state.events.length && !state.tasks.length && !state.modules.length;
 
   renderPreservingFocus(el, html`

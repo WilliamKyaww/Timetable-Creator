@@ -18,6 +18,9 @@ Thumbs.db
 # modules, lecturers, locations and notes. Keep them in /timetables/ or /private/.
 /timetables/
 /private/
+temporal-backup-*.json
+temporal-*.json
+# Backups exported before the app was renamed from Termwise
 termwise-backup-*.json
 termwise-*.json
 *.pdf

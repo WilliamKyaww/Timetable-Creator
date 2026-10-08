@@ -5,22 +5,33 @@
 // the rest of the code free from defensive checks and makes schema changes
 // (see `migrate`) a single-file concern.
 //
-// Stored document (version 2):
+// Stored document (version 4):
 //   { version, activeProfileId, profiles: [...], workspaces: { [profileId]: Workspace }, settings }
-// A workspace holds one person's events, tasks, modules, notes, event types,
-// planner entries, term dates and study progress. Settings are shared by all
-// profiles.
+// A workspace holds one person's events, tasks, task boards, modules, notes,
+// event types, planner entries, term dates and study progress. Settings are
+// shared by all profiles.
 
 import {
   WEEKDAY_KEYS, isValidISODate, isValidTime, minutesToTime, startOfWeek, timeToMinutes, weekdayKey,
 } from '../lib/dates.js';
 import { asString, isPlainObject, parseTags, uid } from '../lib/utils.js';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
+// The app's original name. It prefixes the localStorage keys (termwise:data…)
+// and marks backup files, so it stays as it is: changing it would hide saved
+// data and make existing backups unrecognisable.
 export const APP_ID = 'termwise';
 export const DEFAULT_PROFILE_ID = 'profile_me';
-export const WORKSPACE_KEYS = ['events', 'tasks', 'modules', 'notes', 'eventTypes', 'planner', 'terms', 'progress'];
+// Tasks from before boards existed (v3 and earlier) are put on this board. A
+// fixed id means importing an old backup twice still adds its tasks only once.
+export const DEFAULT_BOARD_ID = 'board_main';
+export const DEFAULT_BOARD_NAME = 'My tasks';
+export const BOARD_NAME_MAX = 40;
+export const COLUMN_NAME_MAX = 30;
+export const WORKSPACE_KEYS = ['events', 'tasks', 'boards', 'modules', 'notes', 'eventTypes', 'planner', 'terms', 'progress'];
 
+// Every board has one column per status. Boards can rename their columns, but
+// tasks store the status id, so a renamed column keeps its tasks.
 export const TASK_STATUSES = [
   { id: 'todo', label: 'To do' },
   { id: 'doing', label: 'Doing' },
@@ -154,6 +165,7 @@ export function createDefaultWorkspace() {
   return {
     events: [],
     tasks: [],
+    boards: [createDefaultBoard()],
     modules: [],
     notes: [],
     eventTypes: DEFAULT_EVENT_TYPES.map((type) => ({ ...type })),
@@ -178,7 +190,8 @@ const oneOf = (value, options, fallback) => (options.includes(value) ? value : f
 const ids = (list) => list.map((item) => item.id);
 const validDateOrNull = (value) => (isValidISODate(value) ? value : null);
 const validColourOrNull = (value) => (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null);
-const stamp = (value) => (typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : nowStamp());
+const stampOrNull = (value) => (typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null);
+const stamp = (value) => stampOrNull(value) || nowStamp();
 const intInRange = (value, fallback, min, max) => (Number.isInteger(value) && value >= min && value <= max ? value : fallback);
 const weekNumbers = (list) => (Array.isArray(list)
   ? [...new Set(list.filter((week) => Number.isInteger(week) && week >= 1 && week <= 60))].sort((a, b) => a - b)
@@ -304,6 +317,7 @@ export function normaliseTask(raw) {
     title,
     description: asString(raw.description),
     kind: oneOf(raw.kind, ids(TASK_KINDS), 'task'),
+    boardId: asString(raw.boardId) || null,
     status,
     priority: oneOf(raw.priority, ids(TASK_PRIORITIES), 'medium'),
     dueDate: validDateOrNull(raw.dueDate),
@@ -319,6 +333,32 @@ export function normaliseTask(raw) {
     updatedAt: stamp(raw.updatedAt),
     completedAt: status === 'done' ? stamp(raw.completedAt) : null,
   };
+}
+
+/** One column per status, in status order. An empty name falls back to the status's own label. */
+function normaliseColumns(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  return TASK_STATUSES.map((status) => {
+    const stored = list.find((column) => isPlainObject(column) && column.id === status.id);
+    return { id: status.id, name: asString(stored?.name).trim().slice(0, COLUMN_NAME_MAX) || status.label };
+  });
+}
+
+/** A task board. `archivedAt` is set while the board is archived (read-only and tucked away). */
+export function normaliseBoard(raw) {
+  if (!isPlainObject(raw)) return null;
+  return {
+    id: asString(raw.id) || uid('board'),
+    name: asString(raw.name).trim().slice(0, BOARD_NAME_MAX) || 'Untitled board',
+    columns: normaliseColumns(raw.columns),
+    archivedAt: stampOrNull(raw.archivedAt),
+    createdAt: stamp(raw.createdAt),
+    updatedAt: stamp(raw.updatedAt),
+  };
+}
+
+export function createDefaultBoard() {
+  return normaliseBoard({ id: DEFAULT_BOARD_ID, name: DEFAULT_BOARD_NAME });
 }
 
 export function normaliseNote(raw) {
@@ -439,6 +479,17 @@ function normaliseList(list, normaliser) {
   return { items, dropped: list.length - items.length };
 }
 
+/**
+ * A workspace always has at least one active (unarchived) board, so there is
+ * always somewhere for new tasks to go.
+ */
+function normaliseBoards(list) {
+  const result = normaliseList(list, normaliseBoard);
+  if (!result.items.length) result.items.push(createDefaultBoard());
+  if (result.items.every((board) => board.archivedAt)) result.items[0].archivedAt = null;
+  return result;
+}
+
 const LEGACY_DEFAULT_HOURS = { start: 8, end: 22 };
 // v3 replaced the university/general/personal type groups with categories.
 const LEGACY_GROUPS = { university: 'class', general: 'other', personal: 'other' };
@@ -495,6 +546,7 @@ export function normaliseWorkspace(input) {
   const eventTypes = normaliseList(raw.eventTypes, normaliseEventType);
   const events = normaliseList(raw.events, normaliseEvent);
   const tasks = normaliseList(raw.tasks, normaliseTask);
+  const boards = normaliseBoards(raw.boards);
   const notes = normaliseList(raw.notes, normaliseNote);
 
   const types = eventTypes.items.length ? eventTypes.items : DEFAULT_EVENT_TYPES.map((type) => ({ ...type }));
@@ -508,6 +560,9 @@ export function normaliseWorkspace(input) {
   const termIds = new Set(terms.items.map((term) => term.id));
   const eventIds = new Set(events.items.map((event) => event.id));
   const taskIds = new Set(tasks.items.map((task) => task.id));
+  const boardIds = new Set(boards.items.map((board) => board.id));
+  // Tasks without a board (from before boards existed) go on the first active one.
+  const homeBoardId = boards.items.find((board) => !board.archivedAt).id;
   const validModule = (id) => (id && moduleIds.has(id) ? id : null);
 
   for (const event of events.items) {
@@ -522,7 +577,10 @@ export function normaliseWorkspace(input) {
       module.teaching = { ...module.teaching, termId: null };
     }
   }
-  for (const task of tasks.items) task.moduleId = validModule(task.moduleId);
+  for (const task of tasks.items) {
+    task.moduleId = validModule(task.moduleId);
+    if (!boardIds.has(task.boardId)) task.boardId = homeBoardId;
+  }
   for (const note of notes.items) {
     note.moduleId = validModule(note.moduleId);
     if (note.eventId && !eventIds.has(note.eventId)) note.eventId = null;
@@ -533,6 +591,7 @@ export function normaliseWorkspace(input) {
     workspace: {
       events: events.items,
       tasks: tasks.items,
+      boards: boards.items,
       modules: modules.items,
       notes: notes.items,
       eventTypes: types,
@@ -540,13 +599,14 @@ export function normaliseWorkspace(input) {
       terms: terms.items,
       progress: normaliseProgress(raw.progress, moduleIds),
     },
-    dropped: modules.dropped + eventTypes.dropped + events.dropped + tasks.dropped + notes.dropped + terms.dropped,
+    dropped: modules.dropped + eventTypes.dropped + events.dropped + tasks.dropped + boards.dropped + notes.dropped
+      + terms.dropped,
   };
 }
 
 /**
- * Converts any plausible stored document (v1 or v2) into a fully valid v2
- * document. Returns the state plus a count of discarded records.
+ * Converts any plausible stored document (v1 onwards) into a fully valid
+ * current document. Returns the state plus a count of discarded records.
  */
 export function normaliseState(input) {
   const raw = migrate(isPlainObject(input) ? input : {});
@@ -597,7 +657,7 @@ export function validateImport(parsed) {
     if (!Array.isArray(data.profiles) || !data.profiles.length || !isPlainObject(data.workspaces)) {
       return { ok: false, error: 'Invalid backup: the profiles or their data are missing.' };
     }
-    const collections = ['events', 'tasks', 'modules', 'notes', 'eventTypes', 'terms'];
+    const collections = ['events', 'tasks', 'boards', 'modules', 'notes', 'eventTypes', 'terms'];
     const invalid = Object.values(data.workspaces).some((workspace) => !isPlainObject(workspace)
       || collections.some((key) => key in workspace && !Array.isArray(workspace[key])));
     if (invalid) return { ok: false, error: 'Invalid backup: some profile data is not in the expected format.' };
@@ -605,7 +665,7 @@ export function validateImport(parsed) {
     const collections = ['events', 'tasks', 'modules', 'notes', 'eventTypes'];
     const present = collections.filter((key) => key in data);
     if (!present.length) {
-      return { ok: false, error: 'This does not look like a Termwise backup: no events, tasks, modules or notes were found.' };
+      return { ok: false, error: 'This does not look like a Temporal backup: no events, tasks, modules or notes were found.' };
     }
     const invalid = present.filter((key) => !Array.isArray(data[key]));
     if (invalid.length) {

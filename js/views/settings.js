@@ -201,7 +201,7 @@ function render() {
       <section class="card settings-section" aria-labelledby="set-about">
         <div class="card__header"><h2 class="card__title" id="set-about">${icon('info')}About</h2></div>
         <div class="card__body">
-          <p class="muted-text">Termwise stores your data on this computer — nothing is sent anywhere. Export regularly if you rely on it.</p>
+          <p class="muted-text">Temporal stores your data on this computer — nothing is sent anywhere. Export regularly if you rely on it.</p>
           <div class="settings-about__actions">
             <button type="button" class="btn btn--ghost btn--sm" data-action="shortcuts">${icon('keyboard')}Keyboard shortcuts</button>
           </div>

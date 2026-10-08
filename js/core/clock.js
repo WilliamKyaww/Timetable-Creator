@@ -2,7 +2,7 @@
 // (the dashboard's next class, the Progress page's current week…).
 //
 // It moves the whole app's idea of "now" (lib/dates.js `now()`), keeps
-// ticking from the chosen moment, and lasts until Termwise restarts (reloads
+// ticking from the chosen moment, and lasts until Temporal restarts (reloads
 // keep it). Set it in Settings → Developer. To remove the feature, delete this
 // file, its section in views/settings-sections.js and the calls in app.js and
 // ui/shell.js.

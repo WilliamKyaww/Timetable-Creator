@@ -1,6 +1,6 @@
 {
-  "name": "termwise",
-  "productName": "Termwise",
+  "name": "temporal",
+  "productName": "Temporal",
   "version": "0.1.0",
   "description": "A student timetable, calendar, planner and task manager for the desktop.",
   "author": "Will",
@@ -44,7 +44,7 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Termwise"
+      "shortcutName": "Temporal"
     }
   }
 }

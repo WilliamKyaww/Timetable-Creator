@@ -139,7 +139,7 @@ function renderWeeks(progress, showAll) {
 
   if (unknown.length) {
     return html`
-      <p class="progress-card__note">${icon('info')}<span>Add your <a href="#/settings/terms">term dates</a> so Termwise knows which week you're in.</span></p>
+      <p class="progress-card__note">${icon('info')}<span>Add your <a href="#/settings/terms">term dates</a> so Temporal knows which week you're in.</span></p>
       <ul role="list" class="progress-weeks">${unknown.map((week) => weekRow(module.id, week))}</ul>`;
   }
 

@@ -1,10 +1,10 @@
-# Termwise
+# Temporal
 
 A student timetable, calendar, weekly planner and task manager in one place. It's a Windows desktop app with no account and no backend. Everything stays on your computer.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
-Termwise gives you one connected system for a university term. For example, you add a task like *Cloud Computing Coursework*, link it to the *Cloud Computing* module and give it a due date. It then appears on the dashboard, the task board, the calendar, the weekly planner and the module's own page. You only enter it once.
+Temporal gives you one connected system for a university term. For example, you add a task like *Cloud Computing Coursework*, link it to the *Cloud Computing* module and give it a due date. It then appears on the dashboard, the task board, the calendar, the weekly planner and the module's own page. You only enter it once.
 
 ## Features
 
@@ -48,7 +48,7 @@ Termwise gives you one connected system for a university term. For example, you 
 **Calendar**
 - Month, week and day views, with Previous, Today and Next navigation
 - Shows timetable classes, personal events, tasks with due dates and assignment deadlines, each styled differently
-- Filters for each category, plus tasks, deadlines, module and event type
+- One **Filters** menu, like the timetable's, to hide tasks or deadlines, or to show a single module or event type. Every category of event is always shown.
 - Personal events (gym, dentist, birthdays, travel…) share the calendar with university events
 
 **Weekly planner**
@@ -57,7 +57,13 @@ Termwise gives you one connected system for a university term. For example, you 
 - Unplanned tasks can be dragged onto a day (or planned with a menu)
 
 **Tasks**
+- Several **boards**, e.g. one for coursework, one for your dissertation and one for a part-time job. Switch boards, or add one with **New board…**, from the board button next to the page title. Each profile starts with a board called *My tasks*.
 - Kanban board (To do, Doing, Waiting, Done) with drag-and-drop between and within columns, plus a sortable list view
+- **Rename a column** by clicking its name, e.g. *Doing* → *In progress*. <kbd>Enter</kbd> or clicking away saves, <kbd>Esc</kbd> cancels, and an empty name brings back the default. Each board has its own column names, and tasks stay in their column.
+- The **⋯** next to the board name renames, archives or deletes the board. Board names are unique (ignoring case), and so are the column names on a board.
+- **Archive** a board you've finished with, e.g. last term's. It leaves the board menu, and its tasks leave the dashboard, calendar, planner, module pages and search. **Archived boards** in the board menu lists them: open one read-only, restore it or delete it. There's always at least one board that isn't archived, for new tasks.
+- **Deleting** a board deletes its tasks too. If it has any, you type the board's name to confirm, and you can still undo it.
+- New tasks go on the board you have open. When there's more than one board, the task form has a **Board** field, which also moves a task to another board.
 - Quick **edit** and **delete** buttons in the corner of every card. Deleting asks for confirmation and can be undone.
 - Title, description, status, priority (Low, Medium, High, Urgent), due date and time, planned date, module, project, tags, subtasks with progress, notes, and created/completed dates
 - Tasks can be marked as **assignments** so deadlines stand out everywhere
@@ -111,7 +117,7 @@ Termwise gives you one connected system for a university term. For example, you 
 
 ## Installing and running
 
-Termwise runs in its own window using [Electron](https://www.electronjs.org/). It doesn't use a local server or port, so it never clashes with other projects on `localhost`. You need [Node.js](https://nodejs.org) 22.12 or newer to build it.
+Temporal runs in its own window using [Electron](https://www.electronjs.org/). It doesn't use a local server or port, so it never clashes with other projects on `localhost`. You need [Node.js](https://nodejs.org) 22.12 or newer to build it.
 
 ```bash
 npm install     # once, and again after pulling changes that touch package.json
@@ -120,12 +126,14 @@ npm install     # once, and again after pulling changes that touch package.json
 **Install it like a normal app:**
 
 ```bash
-npm run dist    # builds dist\Termwise Setup <version>.exe
+npm run dist    # builds dist\Temporal Setup <version>.exe
 ```
 
-Run the installer in `dist\`. It installs for your Windows user only, so it doesn't need admin rights, and adds **Termwise** to the Start menu and the desktop. The installer isn't code-signed. Windows usually runs installers you built yourself without complaint, but if you copy one to another PC, SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**.
+Run the installer in `dist\`. It installs for your Windows user only, so it doesn't need admin rights, and adds **Temporal** to the Start menu and the desktop. The installer isn't code-signed. Windows usually runs installers you built yourself without complaint, but if you copy one to another PC, SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**.
 
 After you change the code, run `npm run dist` again and reinstall. Your data isn't stored in the install folder, so it's kept.
+
+**Upgrading from Termwise** (the app's old name): just install the new version over it. The installer replaces Termwise rather than adding a second app, and renames its shortcuts. The first time Temporal starts, it moves your data across from `%APPDATA%\Termwise`, and your tasks go onto a board called *My tasks*.
 
 If the build stops with `EPERM: operation not permitted, rename …`, antivirus was scanning the new files. Just run `npm run dist` again.
 
@@ -140,17 +148,17 @@ Press <kbd>Ctrl</kbd>+<kbd>R</kbd> (or <kbd>F5</kbd>) to reload after editing HT
 To try time-based features on another day or time, such as the dashboard's next class or the current teaching week, use **Settings → Developer → Simulate date & time**.
 - The whole app's clock moves to that moment and keeps running from there.
 - A yellow "Simulated" badge stays in the top bar while it's on. Click its × to go back to real time.
-- Reloading keeps the simulation; restarting Termwise ends it.
+- Reloading keeps the simulation; restarting Temporal ends it.
 - Your data isn't changed: new records still get real timestamps.
 - It lives in `js/core/clock.js`, which explains how to remove it.
 
-Only one Termwise window runs at a time, so two copies can't overwrite each other's data. Opening it again brings the existing window to the front. `npm start` and the installed app share the same data.
+Only one Temporal window runs at a time, so two copies can't overwrite each other's data. Opening it again brings the existing window to the front. `npm start` and the installed app share the same data.
 
 **First run:** the dashboard walks you through adding modules, classes and deadlines. If you just want to explore, choose **Load sample data** on the dashboard or in **Settings → Data**. It creates a demo term based on today's date.
 
 ### Personal timetables and backups
 
-Keep personal timetable files and exported backups in a `timetables/` or `private/` folder at the project root. These folders are **git-ignored**, as are exported `termwise-*.json` backups and PDFs, so your schedule, modules and notes never end up in a commit.
+Keep personal timetable files and exported backups in a `timetables/` or `private/` folder at the project root. These folders are **git-ignored**, as are exported `temporal-*.json` (and older `termwise-*.json`) backups and PDFs, so your schedule, modules and notes never end up in a commit.
 
 To load a file, go to **Settings → Data → Import** and choose one of:
 - **Merge into your current profile:** adds only what's new (matched by ID), so re-importing the same file never duplicates anything
@@ -161,7 +169,7 @@ If your university numbers its teaching weeks differently, set the dates once in
 
 ### Moving your data from the old browser version
 
-Termwise used to run in a browser at `http://localhost:5173`. That data stays in the browser, and the desktop app can't read it. To bring it across:
+Temporal (then called Termwise) used to run in a browser at `http://localhost:5173`. That data stays in the browser, and the desktop app can't read it. To bring it across:
 
 1. Check out a commit from before the desktop app, e.g. `7e20154`, and run `npm start` there. Make sure nothing else is using port 5173 first: the browser keeps data per address, so another port shows an empty planner.
 2. Open `http://localhost:5173` in the browser you used before and choose **Settings → Data → Export**.
@@ -196,7 +204,7 @@ index.html                 App shell (top bar, sidebar, main panel)
 package.json               Scripts (`npm start`, `npm run dist`) and the installer settings ("build")
 electron/
   main.js                  Desktop shell: window, app:// protocol, shortcuts, links, single instance
-  preload.cjs              The small bridge the page can use (window.termwiseDesktop)
+  preload.cjs              The small bridge the page can use (window.temporalDesktop)
 assets/                    App icon, favicon and the Inter font (self-hosted, OFL licence)
 docs/screenshots/          Images used in this README
 timetables/                Ready-to-import timetables (Settings → Data → Import)
@@ -223,7 +231,7 @@ js/
     format.js              Time formatting that follows the user's settings
     ui-prefs.js            View preferences for each device (filters, calendar mode)
   models/                  Domain logic, one file per record type
-    events.js  occurrences.js  tasks.js  modules.js  notes.js  terms.js
+    events.js  occurrences.js  tasks.js  boards.js  modules.js  notes.js  terms.js
     event-types.js  planner.js  progress.js  profiles.js  settings.js  sample-data.js
   lib/                     Pure helpers with no app state
     html.js                Tagged template that escapes everything by default
@@ -232,7 +240,8 @@ js/
     sortable.js            Drag-and-drop between lists using pointer events (mouse and touch)
   ui/                      App-wide UI: modal, toast, menu, forms, icons, search, shell, shortcuts, theme, quick-add
   components/              Pieces shared between views: time grid, task card, task actions, event details,
-                           profile switcher, module colour menu, import dialog, study progress card
+                           profile switcher, board switcher, event filters menu, module colour menu,
+                           import dialog, study progress card
   forms/                   Event, task, module and teaching-plan forms
   views/                   One module per page: dashboard, timetable, calendar, planner, tasks, modules, progress,
                            notes, settings
@@ -263,13 +272,14 @@ All data lives in one document. Each profile has its own **workspace**, and sett
 
 ```js
 {
-  version: 3,
+  version: 4,
   activeProfileId: 'profile_me',
   profiles: [{ id: 'profile_me', name: 'Me', colour: '#5b6cf0' }],
   workspaces: {
     profile_me: {
       events: [],      // timetable classes and personal events
       tasks: [],       // tasks and assignments
+      boards: [{ id: 'board_main', name: 'My tasks', columns: [{ id: 'todo', name: 'To do' }, …], archivedAt: null }],
       modules: [],
       notes: [],
       eventTypes: [],  // built-in and custom
@@ -289,6 +299,7 @@ The store gives the rest of the app a flattened view of the **active** workspace
 Older data is migrated automatically:
 - Version 1 data becomes a profile called "Me".
 - Version 2 data has its event types regrouped into the new categories.
+- Version 3 data gets one board, *My tasks* (id `board_main`), holding all existing tasks in the same columns. The fixed id means importing an old backup twice still adds its tasks only once.
 
 An event (weekly or one-off):
 
@@ -316,7 +327,8 @@ A task:
 {
   id: 'task_…', title: 'Cloud Computing Coursework', description: '',
   kind: 'assignment',                // or 'task'
-  status: 'doing',                   // todo | doing | waiting | done
+  boardId: 'board_main',
+  status: 'doing',                   // todo | doing | waiting | done: the column on its board
   priority: 'high',                  // low | medium | high | urgent
   dueDate: '2026-09-30', dueTime: '16:00', plannedDate: null,
   moduleId: 'mod_…', project: 'University', tags: ['coursework'],
@@ -325,6 +337,11 @@ A task:
   createdAt, updatedAt, completedAt,
 }
 ```
+
+A board has `{ id, name, columns, archivedAt, createdAt, updatedAt }`.
+- `columns` always has one entry per status, in order: `[{ id: 'todo', name: 'To do' }, …]`. Renaming a column only changes its `name`, and tasks keep their `status`, so they stay in the column. More column settings can go on these objects later.
+- `archivedAt` is set while the board is archived. Pages other than Tasks use `tasksOnActiveBoards()` (in `models/tasks.js`), so archived boards' tasks stay out of the way.
+- Every workspace has at least one board that isn't archived; the normaliser makes sure of it.
 
 Modules have `{ id, name, code, lecturer, colour, description, teaching }`.
 - `teaching` is the plan for study progress, `{ termId, weeks: [1, 2, …], lectures: 2, workshops: 1 }`.
@@ -335,19 +352,19 @@ Study progress stores one stage per session: `attended`, `reviewed`, `revised`, 
 
 ## Persistence, backup and restore
 
-- Data is saved to **localStorage** under `termwise:data` straight after every change. Several changes made at once are written together. Reloading or restarting the app keeps everything.
-- The app keeps localStorage in its own folder, `%APPDATA%\Termwise` (with the window size and position in `window-state.json`). Uninstalling or reinstalling doesn't remove it, and clearing your web browser's data doesn't touch it.
-- View preferences (calendar mode, filters) are stored separately under `termwise:ui`, and the theme under `termwise:theme` so it can be applied before the page first paints.
-- If the stored data is ever unreadable, Termwise starts a fresh planner **and keeps the unreadable copy** under a separate key rather than overwriting it.
+- Data is saved to **localStorage** under `termwise:data` straight after every change. The keys keep the app's old name on purpose (see [Name](#name)). Several changes made at once are written together. Reloading or restarting the app keeps everything.
+- The app keeps localStorage in its own folder, `%APPDATA%\Temporal` (with the window size and position in `window-state.json`). If you used the app when it was called Termwise, it moves `%APPDATA%\Termwise` there the first time it starts; if that folder is in use (an old copy is still open), it uses it where it is. Uninstalling or reinstalling doesn't remove it, and clearing your web browser's data doesn't touch it.
+- View preferences (calendar mode, filters, the board you last opened in each profile) are stored separately under `termwise:ui`, and the theme under `termwise:theme` so it can be applied before the page first paints.
+- If the stored data is ever unreadable, Temporal starts a fresh planner **and keeps the unreadable copy** under a separate key rather than overwriting it.
 
-**Export:** *Settings → Data → Export* saves every profile as `termwise-backup-YYYY-MM-DD.json`, and asks where to save it. *Settings → Profiles → Export* (download icon) saves a single profile, for example to share with a friend.
+**Export:** *Settings → Data → Export* saves every profile as `temporal-backup-YYYY-MM-DD.json`, and asks where to save it. *Settings → Profiles → Export* (download icon) saves a single profile, for example to share with a friend.
 
 ```json
-{ "app": "termwise", "version": 2, "exportedAt": "…", "data": { "profiles": [], "workspaces": {}, "settings": {} } }
+{ "app": "termwise", "version": 4, "exportedAt": "…", "data": { "profiles": [], "workspaces": {}, "settings": {} } }
 ```
 
-**Import:** *Settings → Data → Import* checks the file before touching anything. It rejects files that aren't JSON, aren't Termwise backups or come from a newer version. It then shows what the file contains and lets you choose:
-- **Merge into your current profile:** only adds records you don't already have (matched by ID), so importing the same file twice never creates duplicates
+**Import:** *Settings → Data → Import* checks the file before touching anything. It rejects files that aren't JSON, aren't Temporal (or Termwise) backups or come from a newer version. It then shows what the file contains and lets you choose:
+- **Merge into your current profile:** only adds records you don't already have (matched by ID), so importing the same file twice never creates duplicates. A new board whose name you already use gets "(2)" added.
 - **Add as new profile(s):** e.g. a friend's timetable; your existing data is kept
 - **Replace all my data:** everything is restored from the backup
 
@@ -396,14 +413,11 @@ The architecture leaves room for the following. None of these are implemented ye
 - An AI study assistant
 - Cloud sync, accounts and collaboration, which could be added by replacing `core/storage.js` with a sync-aware backend
 
-## Renaming
+## Name
 
-"Termwise" is just a working name. To rebrand, change it in these places:
-- `index.html`: the `<title>` and the top-bar brand
-- `js/theme-boot.js`: the `termwise:theme` key
-- `js/core/router.js`: `APP_NAME`
-- `js/core/schema.js`: `APP_ID`
-- `package.json`: `productName` and `build.appId`
-- `electron/main.js`: `ORIGIN` and `APP_ID`
+The app used to be called **Termwise**. Everything you see now says Temporal, but a few internal identifiers keep the old name, because changing them would lose data or leave a second copy installed:
+- `js/core/schema.js`: `APP_ID = 'termwise'`. It prefixes the localStorage keys (`termwise:data`, `termwise:ui`, and `termwise:theme` in `js/theme-boot.js`) and marks backup files, so backups from either name import.
+- `electron/main.js`: `ORIGIN = 'app://termwise'`, which decides which localStorage the page sees.
+- `package.json` `build.appId` and `APP_ID` in `electron/main.js`, so a new installer upgrades the existing install instead of adding a second app.
 
-Changing `APP_ID`, `productName` or `ORIGIN` moves the stored data to a new place, so export your data first and import it again afterwards.
+To rename the app again, change the visible name in `index.html` (title, description, top bar, noscript text), `js/core/router.js` (`APP_NAME`), `package.json` (`name`, `productName` and `build.nsis.shortcutName`), the window title in `electron/main.js`, and the text that mentions it (search the code for the name). `productName` also names the data folder in `%APPDATA%`, so set `LEGACY_DATA_FOLDER` in `electron/main.js` to the old name to carry it across. Leave the identifiers above alone.

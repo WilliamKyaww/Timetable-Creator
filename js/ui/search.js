@@ -12,7 +12,8 @@ import { openTaskForm } from '../forms/task-form.js';
 import { describeSchedule, getEventType, isClass } from '../models/events.js';
 import { getModule } from '../models/modules.js';
 import { noteExcerpt } from '../models/notes.js';
-import { statusLabel } from '../models/tasks.js';
+import { columnName } from '../models/boards.js';
+import { tasksOnActiveBoards } from '../models/tasks.js';
 import { icon } from './icons.js';
 
 const RESULTS_PER_GROUP = 6;
@@ -73,13 +74,13 @@ export function search(rawQuery) {
     },
     {
       label: 'Tasks',
-      items: collect(state.tasks, query, terms, (task) => ({
+      items: collect(tasksOnActiveBoards(state), query, terms, (task) => ({
         kind: 'task',
         id: task.id,
         icon: task.kind === 'assignment' ? 'flag' : 'check-circle',
         title: task.title,
         meta: [
-          statusLabel(task.status),
+          columnName(task.boardId, task.status),
           task.dueDate && `Due ${formatDate(task.dueDate, { day: 'numeric', month: 'short' })}`,
           moduleName(task.moduleId),
         ].filter(Boolean).join(' · '),

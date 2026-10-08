@@ -69,7 +69,7 @@ function start() {
     toast('Your saved data could not be read, so a fresh planner was started. The unreadable copy was kept in storage.', { type: 'error', duration: 10000 });
   }
   if (!persistent) {
-    toast('Storage is unavailable — changes will be lost when you close Termwise.', { type: 'error', duration: 10000 });
+    toast('Storage is unavailable — changes will be lost when you close Temporal.', { type: 'error', duration: 10000 });
   }
 }
 

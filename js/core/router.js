@@ -7,7 +7,7 @@
 
 import { subscribe } from './store.js';
 
-const APP_NAME = 'Termwise';
+const APP_NAME = 'Temporal';
 const DEFAULT_ROUTE = 'dashboard';
 const views = new Map();
 const routeListeners = new Set();

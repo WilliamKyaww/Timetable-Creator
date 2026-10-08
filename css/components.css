@@ -1309,6 +1309,16 @@ input[type='time']::-webkit-calendar-picker-indicator {
   font-weight: var(--weight-medium);
 }
 
+.menu__item[aria-disabled='true'],
+.menu__item[aria-disabled='true'] svg {
+  color: var(--text-tertiary);
+  cursor: default;
+}
+
+.menu__item[aria-disabled='true']:hover:not(:focus-visible) {
+  background: transparent;
+}
+
 .menu__item-hint {
   margin-left: auto;
   font-size: var(--text-xs);

@@ -1,6 +1,8 @@
-// Task management: Kanban board and sortable list view with filtering.
+// Task management: Kanban board and sortable list view with filtering, for
+// one board at a time. Column names can be edited in place; archived boards
+// are shown read-only.
 
-import { TASK_KINDS, TASK_PRIORITIES, TASK_STATUSES } from '../core/schema.js';
+import { COLUMN_NAME_MAX, TASK_KINDS, TASK_PRIORITIES } from '../core/schema.js';
 import { getState } from '../core/store.js';
 import { getPref, setPref } from '../core/ui-prefs.js';
 import { addDays, startOfWeek, todayISO } from '../lib/dates.js';
@@ -8,18 +10,24 @@ import { renderPreservingFocus } from '../lib/dom.js';
 import { html } from '../lib/html.js';
 import { createSortable } from '../lib/sortable.js';
 import { compareValues, normaliseSearchText, orderBetween, pluralise } from '../lib/utils.js';
+import {
+  boardSwitcher, openBoardMenu, openBoardOptions, restoreBoardWithFeedback,
+} from '../components/board-switcher.js';
 import { bindTaskActions } from '../components/task-actions.js';
 import {
   dueBadge, kindBadge, moduleBadge, priorityBadge, progressBar, renderTaskCard,
 } from '../components/task-card.js';
 import { openTaskForm } from '../forms/task-form.js';
+import {
+  boardColumns, columnName, columnNameError, defaultColumnName, renameColumn, selectedBoard,
+} from '../models/boards.js';
 import { getModules, moduleLabel } from '../models/modules.js';
 import {
-  compareByOrder, compareByUrgency, createTask, getTask, isDone, isOverdue, setTaskStatus, statusLabel,
+  compareByOrder, compareByUrgency, createTask, getTask, isDone, isOverdue, setTaskStatus, tasksOnBoard,
 } from '../models/tasks.js';
 import { options } from '../ui/forms.js';
 import { icon } from '../ui/icons.js';
-import { toast } from '../ui/toast.js';
+import { toast, undoToast } from '../ui/toast.js';
 
 const DONE_COLUMN_LIMIT = 15;
 const DUE_FILTERS = [
@@ -45,6 +53,10 @@ let view = null;
 let quickAddStatus = null;
 let showAllDone = false;
 let filtersOpen = false; // only matters on small screens, where filters collapse
+let renderedBoardId = null;
+// The column whose name is being edited, and what's been typed so far.
+let editingColumn = null;
+let columnDraft = '';
 let sortBy = getPref('tasks.sort', 'due');
 const filters = { ...EMPTY_FILTERS, ...getPref('tasks.filters', {}), text: '' };
 
@@ -72,9 +84,9 @@ function matchesDue(task) {
   }
 }
 
-function filteredTasks() {
+function filteredTasks(tasks) {
   const terms = normaliseSearchText(filters.text).split(/\s+/).filter(Boolean);
-  return getState().tasks.filter((task) => {
+  return tasks.filter((task) => {
     if (filters.status && task.status !== filters.status) return false;
     if (filters.moduleId && task.moduleId !== filters.moduleId) return false;
     if (filters.priority && task.priority !== filters.priority) return false;
@@ -88,7 +100,7 @@ function filteredTasks() {
   });
 }
 
-function renderFilters() {
+function renderFilters(board) {
   const activeCount = Object.entries(filters).filter(([key, value]) => key !== 'text' && value).length;
   return html`
     <div class="toolbar task-filters ${filtersOpen ? 'is-open' : ''}">
@@ -102,7 +114,7 @@ function renderFilters() {
       </button>
       <label class="sr-only" for="task-filter-status">Status</label>
       <select class="select select--sm select--inline" id="task-filter-status" data-filter="status">
-        <option value="">All statuses</option>${options(TASK_STATUSES, filters.status)}
+        <option value="">All statuses</option>${options(boardColumns(board.id), filters.status, { labelKey: 'name' })}
       </select>
       <label class="sr-only" for="task-filter-module">Module</label>
       <select class="select select--sm select--inline" id="task-filter-module" data-filter="moduleId">
@@ -123,47 +135,70 @@ function renderFilters() {
     </div>`;
 }
 
-function renderColumn(status, tasks, totalTasks) {
-  const sorted = [...tasks].sort(compareByOrder);
-  const limit = status.id === 'done' && !showAllDone ? DONE_COLUMN_LIMIT : Infinity;
-  const visible = sorted.slice(0, limit);
-  const adding = quickAddStatus === status.id;
+/** The column heading: click it to rename (except on archived boards). */
+function renderColumnTitle(column, readOnly) {
+  if (readOnly) return html`<h2 class="board-col__title" id="col-${column.id}">${column.name}</h2>`;
+  if (editingColumn === column.id) {
+    const hintId = `col-name-hint-${column.id}`;
+    return html`
+      <h2 class="sr-only" id="col-${column.id}">${column.name}</h2>
+      <input class="input input--sm board-col__name-input" id="col-name-input-${column.id}" data-column-name="${column.id}"
+        value="${columnDraft}" placeholder="${defaultColumnName(column.id)}" maxlength="${COLUMN_NAME_MAX}" autocomplete="off"
+        aria-label="Name of the “${column.name}” column" aria-describedby="${hintId}">
+      <span class="sr-only" id="${hintId}">Enter to save, Escape to cancel. Leave it empty to use “${defaultColumnName(column.id)}”.</span>`;
+  }
   return html`
-    <section class="board-col board-col--${status.id}" aria-labelledby="col-${status.id}">
+    <h2 class="board-col__title" id="col-${column.id}">
+      <button type="button" class="board-col__name" data-rename-column="${column.id}" data-focus-key="col-name-${column.id}" title="Rename column">
+        <span>${column.name}</span>${icon('pencil', { className: 'board-col__name-icon' })}
+      </button>
+    </h2>`;
+}
+
+function columnEmptyState(column, totalTasks, readOnly) {
+  if (totalTasks === 0 && column.id === 'todo' && !readOnly) {
+    return html`<strong>Nothing here yet.</strong><span>Add your first task.</span>`;
+  }
+  if (hasFilters()) return html`<span>No matching tasks</span>`;
+  return html`<span>${readOnly ? 'No tasks' : 'Drop tasks here'}</span>`;
+}
+
+function renderColumn(column, tasks, { totalTasks, readOnly }) {
+  const sorted = [...tasks].sort(compareByOrder);
+  const limit = column.id === 'done' && !showAllDone ? DONE_COLUMN_LIMIT : Infinity;
+  const visible = sorted.slice(0, limit);
+  const adding = quickAddStatus === column.id;
+  return html`
+    <section class="board-col board-col--${column.id}" aria-labelledby="col-${column.id}">
       <header class="board-col__header">
-        <span class="status-dot status-dot--${status.id}" aria-hidden="true"></span>
-        <h2 class="board-col__title" id="col-${status.id}">${status.label}</h2>
+        <span class="status-dot status-dot--${column.id}" aria-hidden="true"></span>
+        ${renderColumnTitle(column, readOnly)}
         <span class="board-col__count" aria-label="${pluralise(tasks.length, 'task')}">${tasks.length}</span>
-        <button type="button" class="icon-btn icon-btn--sm board-col__add" data-quick-add="${status.id}" aria-label="Add task to ${status.label}" title="Add task">${icon('plus')}</button>
+        ${!readOnly && html`<button type="button" class="icon-btn icon-btn--sm board-col__add" data-quick-add="${column.id}" aria-label="Add task to ${column.name}" title="Add task">${icon('plus')}</button>`}
       </header>
       ${adding && html`
-        <form class="quick-add" data-quick-add-form="${status.id}">
-          <label class="sr-only" for="quick-add-${status.id}">New task title</label>
-          <input class="input input--sm" id="quick-add-${status.id}" name="title" placeholder="Task title, then Enter" autocomplete="off">
+        <form class="quick-add" data-quick-add-form="${column.id}">
+          <label class="sr-only" for="quick-add-${column.id}">New task title</label>
+          <input class="input input--sm" id="quick-add-${column.id}" name="title" placeholder="Task title, then Enter" autocomplete="off">
           <div class="quick-add__actions">
             <button type="submit" class="btn btn--sm btn--primary">Add</button>
             <button type="button" class="btn btn--sm btn--ghost" data-action="cancel-quick-add">Cancel</button>
           </div>
         </form>`}
-      <div class="board-col__list" data-drop-zone data-status="${status.id}">
-        ${visible.map(renderTaskCard)}
-        ${!tasks.length && html`
-          <div class="board-col__empty">
-            ${totalTasks === 0 && status.id === 'todo'
-              ? html`<strong>Nothing here yet.</strong><span>Add your first task.</span>`
-              : html`<span>${hasFilters() ? 'No matching tasks' : 'Drop tasks here'}</span>`}
-          </div>`}
+      <div class="board-col__list" ${readOnly ? '' : html`data-drop-zone`} data-status="${column.id}">
+        ${visible.map((task) => renderTaskCard(task, { readOnly }))}
+        ${!tasks.length && html`<div class="board-col__empty">${columnEmptyState(column, totalTasks, readOnly)}</div>`}
       </div>
       ${sorted.length > visible.length && html`
         <button type="button" class="board-col__more" data-action="show-all-done">Show ${sorted.length - visible.length} more</button>`}
     </section>`;
 }
 
-function renderBoard(tasks, totalTasks) {
-  const statuses = filters.status ? TASK_STATUSES.filter((s) => s.id === filters.status) : TASK_STATUSES;
+function renderBoard(board, tasks, context) {
+  const columns = boardColumns(board.id).filter((column) => !filters.status || column.id === filters.status);
   return html`
     <div class="board" data-scroll-key="board">
-      ${statuses.map((status) => renderColumn(status, tasks.filter((task) => task.status === status.id), totalTasks))}
+      ${columns.map((column) => renderColumn(column, tasks.filter((task) => task.status === column.id), context))}
     </div>`;
 }
 
@@ -175,19 +210,24 @@ function sortForList(tasks) {
   return list.sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || compareValues(a.dueDate, b.dueDate) || compareByUrgency(a, b));
 }
 
-function renderList(tasks) {
-  if (!tasks.length) {
-    return html`
-      <div class="card"><div class="empty">
-        <div class="empty__icon">${icon('check-circle')}</div>
-        <p class="empty__title">${hasFilters() ? 'No tasks match your filters' : 'Nothing here yet. Add your first task.'}</p>
-        <div class="empty__actions">
-          ${hasFilters()
-            ? html`<button type="button" class="btn btn--secondary" data-action="clear-filters">Clear filters</button>`
-            : html`<button type="button" class="btn btn--primary" data-action="new-task">${icon('plus')}New task</button>`}
-        </div>
-      </div></div>`;
-  }
+function listEmptyState(readOnly) {
+  let title = 'Nothing here yet. Add your first task.';
+  if (hasFilters()) title = 'No tasks match your filters';
+  else if (readOnly) title = 'This board has no tasks.';
+  return html`
+    <div class="card"><div class="empty">
+      <div class="empty__icon">${icon(readOnly ? 'archive' : 'check-circle')}</div>
+      <p class="empty__title">${title}</p>
+      <div class="empty__actions">
+        ${hasFilters() && html`<button type="button" class="btn btn--secondary" data-action="clear-filters">Clear filters</button>`}
+        ${!hasFilters() && !readOnly && html`<button type="button" class="btn btn--primary" data-action="new-task">${icon('plus')}New task</button>`}
+      </div>
+    </div></div>`;
+}
+
+function renderList(board, tasks, { readOnly }) {
+  if (!tasks.length) return listEmptyState(readOnly);
+  const columns = boardColumns(board.id);
   return html`
     <div class="card task-table-wrap" data-scroll-key="task-list">
       <table class="task-table">
@@ -206,7 +246,7 @@ function renderList(tasks) {
           ${sortForList(tasks).map((task) => html`
             <tr class="${isDone(task) ? 'is-done' : ''}">
               <td class="task-table__check">
-                <input type="checkbox" class="checkbox checkbox--round checkbox--success" data-toggle-task="${task.id}" ${isDone(task) ? 'checked' : ''} aria-label="Mark “${task.title}” as ${isDone(task) ? 'not done' : 'done'}">
+                <input type="checkbox" class="checkbox checkbox--round checkbox--success" data-toggle-task="${task.id}" ${isDone(task) ? 'checked' : ''} ${readOnly ? 'disabled' : ''} aria-label="Mark “${task.title}” as ${isDone(task) ? 'not done' : 'done'}">
               </td>
               <td class="task-table__title">
                 <button type="button" class="task-row__title" data-open-task="${task.id}">${task.title}</button>
@@ -220,28 +260,57 @@ function renderList(tasks) {
               <td>${dueBadge(task) || html`<span class="muted-text">—</span>`}</td>
               <td>${priorityBadge(task.priority)}</td>
               <td>
-                <label class="sr-only" for="status-${task.id}">Status of ${task.title}</label>
-                <select class="select select--sm status-select status-select--${task.status}" id="status-${task.id}" data-status-select="${task.id}">${options(TASK_STATUSES, task.status)}</select>
+                ${readOnly
+                  ? html`<span class="status-label"><span class="status-dot status-dot--${task.status}" aria-hidden="true"></span>${columnName(board.id, task.status)}</span>`
+                  : html`
+                    <label class="sr-only" for="status-${task.id}">Status of ${task.title}</label>
+                    <select class="select select--sm status-select status-select--${task.status}" id="status-${task.id}" data-status-select="${task.id}">${options(columns, task.status, { labelKey: 'name' })}</select>`}
               </td>
-              <td><button type="button" class="icon-btn icon-btn--sm" data-task-menu="${task.id}" aria-label="Options for “${task.title}”">${icon('more')}</button></td>
+              <td>${!readOnly && html`<button type="button" class="icon-btn icon-btn--sm" data-task-menu="${task.id}" aria-label="Options for “${task.title}”">${icon('more')}</button>`}</td>
             </tr>`)}
         </tbody>
       </table>
     </div>`;
 }
 
+function archivedBanner() {
+  return html`
+    <div class="inline-banner inline-banner--muted board-archived">
+      <span class="inline-banner__icon">${icon('archive')}</span>
+      <div>
+        <strong>This board is archived.</strong>
+        <span>It's read-only, and its tasks are hidden from the dashboard, calendar, planner and search.</span>
+      </div>
+      <button type="button" class="btn btn--sm btn--secondary" data-action="restore-board" data-focus-key="restore-board">${icon('restore')}Restore board</button>
+    </div>`;
+}
+
 function render() {
   if (!el) return;
   if (filters.moduleId && !getState().modules.some((module) => module.id === filters.moduleId)) filters.moduleId = '';
-  const all = getState().tasks;
-  const tasks = filteredTasks();
+  const board = selectedBoard();
+  const readOnly = Boolean(board.archivedAt);
+  // Typing state belongs to the board it was started on.
+  if (board.id !== renderedBoardId || readOnly) {
+    quickAddStatus = null;
+    editingColumn = null;
+  }
+  if (board.id !== renderedBoardId) showAllDone = false;
+  renderedBoardId = board.id;
+
+  const all = tasksOnBoard(board.id);
+  const tasks = filteredTasks(all);
   const open = all.filter((task) => !isDone(task));
   const overdue = open.filter((task) => isOverdue(task)).length;
+  const context = { totalTasks: all.length, readOnly };
 
   renderPreservingFocus(el, html`
-    <header class="view-header">
-      <div>
-        <h1 class="view-header__title" tabindex="-1">Tasks</h1>
+    <header class="view-header tasks-header">
+      <div class="tasks-header__titles">
+        <div class="tasks-header__title-row">
+          <h1 class="view-header__title" tabindex="-1">Tasks</h1>
+          ${boardSwitcher(board)}
+        </div>
         <p class="view-header__subtitle">
           ${pluralise(open.length, 'open task')}${overdue > 0 && html` · <span class="text-danger">${overdue} overdue</span>`}
         </p>
@@ -254,11 +323,12 @@ function render() {
           <button type="button" data-view="board" aria-pressed="${String(view === 'board')}">${icon('board')}Board</button>
           <button type="button" data-view="list" aria-pressed="${String(view === 'list')}">${icon('list')}List</button>
         </div>
-        <button type="button" class="btn btn--primary" data-action="new-task">${icon('plus')}New task</button>
+        ${!readOnly && html`<button type="button" class="btn btn--primary" data-action="new-task">${icon('plus')}New task</button>`}
       </div>
     </header>
-    ${renderFilters()}
-    ${view === 'board' ? renderBoard(tasks, all.length) : renderList(tasks)}
+    ${readOnly && archivedBanner()}
+    ${renderFilters(board)}
+    ${view === 'board' ? renderBoard(board, tasks, context) : renderList(board, tasks, context)}
   `.toString());
 
   if (quickAddStatus) {
@@ -266,6 +336,54 @@ function render() {
     if (input && document.activeElement !== input && !document.querySelector('dialog[open]:not(.is-closing)')) input.focus();
   }
 }
+
+// Renaming columns -------------------------------------------------------------
+
+function startColumnRename(status) {
+  if (selectedBoard().archivedAt) return;
+  editingColumn = status;
+  columnDraft = columnName(selectedBoard().id, status);
+  render();
+  const input = el.querySelector(`[data-column-name="${status}"]`);
+  input?.focus();
+  input?.select();
+}
+
+/**
+ * Ends editing a column name. Saving checks the name first: from the keyboard
+ * a clash keeps the field open; when focus has moved elsewhere the old name is kept.
+ */
+function finishColumnRename({ save, fromKeyboard }) {
+  const status = editingColumn;
+  if (!status) return;
+  const board = selectedBoard();
+  const error = save ? columnNameError(board.id, status, columnDraft) : '';
+  if (error && fromKeyboard) {
+    toast(error, { type: 'error' });
+    el.querySelector(`[data-column-name="${status}"]`)?.focus();
+    return;
+  }
+  if (error) toast(`${error} The column kept its name.`, { type: 'error' });
+  editingColumn = null;
+  const before = columnName(board.id, status);
+  const after = save && !error ? renameColumn(board.id, status, columnDraft) : before;
+  render();
+  if (fromKeyboard) el.querySelector(`[data-rename-column="${status}"]`)?.focus();
+  if (after !== before) {
+    undoToast(`Renamed “${before}” to “${after}”`, () => renameColumn(board.id, status, before));
+  }
+}
+
+function handleFocusOut(event) {
+  if (!event.target.matches?.('[data-column-name]')) return;
+  // Wait for focus to land: a re-render swaps the field for a new, focused copy.
+  setTimeout(() => {
+    if (!el || !editingColumn || document.activeElement?.matches('[data-column-name]')) return;
+    finishColumnRename({ save: true, fromKeyboard: false });
+  });
+}
+
+// Events -------------------------------------------------------------------------
 
 function handleClick(event) {
   const viewButton = event.target.closest('[data-view]');
@@ -281,9 +399,24 @@ function handleClick(event) {
     render();
     return;
   }
-  const action = event.target.closest('[data-action]')?.dataset.action;
+  const rename = event.target.closest('[data-rename-column]');
+  if (rename) {
+    startColumnRename(rename.dataset.renameColumn);
+    return;
+  }
+  const actionButton = event.target.closest('[data-action]');
+  const action = actionButton?.dataset.action;
+  const board = selectedBoard();
   if (action === 'new-task') {
-    openTaskForm({ defaults: { status: filters.status || 'todo', moduleId: filters.moduleId, priority: filters.priority || undefined } });
+    openTaskForm({
+      defaults: { boardId: board.id, status: filters.status || 'todo', moduleId: filters.moduleId, priority: filters.priority || undefined },
+    });
+  } else if (action === 'board-menu') {
+    openBoardMenu(actionButton);
+  } else if (action === 'board-options') {
+    openBoardOptions(actionButton, board);
+  } else if (action === 'restore-board') {
+    restoreBoardWithFeedback(board.id);
   } else if (action === 'clear-filters') {
     Object.assign(filters, EMPTY_FILTERS);
     persistFilters();
@@ -304,6 +437,8 @@ function handleInput(event) {
   if (event.target.dataset.filter === 'text') {
     filters.text = event.target.value;
     render();
+  } else if (event.target.dataset.columnName) {
+    columnDraft = event.target.value;
   }
 }
 
@@ -314,8 +449,8 @@ function handleChange(event) {
     persistFilters();
     render();
   } else if (statusSelect) {
-    setTaskStatus(statusSelect, event.target.value);
-    toast(`Moved to ${statusLabel(event.target.value)}`);
+    const task = setTaskStatus(statusSelect, event.target.value);
+    if (task) toast(`Moved to ${columnName(task.boardId, task.status)}`);
   } else if (event.target.matches('[data-sort]')) {
     sortBy = event.target.value;
     setPref('tasks.sort', sortBy);
@@ -330,12 +465,25 @@ function handleSubmit(event) {
   const input = form.elements.namedItem('title');
   const title = input.value.trim();
   if (!title) return;
-  createTask({ title, status: form.dataset.quickAddForm, moduleId: filters.moduleId || null, priority: filters.priority || undefined });
+  createTask({
+    title,
+    boardId: selectedBoard().id,
+    status: form.dataset.quickAddForm,
+    moduleId: filters.moduleId || null,
+    priority: filters.priority || undefined,
+  });
   input.value = '';
   toast('Task added');
 }
 
 function handleKeydown(event) {
+  if (event.target.matches('[data-column-name]')) {
+    if (event.key === 'Enter' || event.key === 'Escape') {
+      event.preventDefault();
+      finishColumnRename({ save: event.key === 'Enter', fromKeyboard: true });
+    }
+    return;
+  }
   if (event.key === 'Escape' && event.target.closest('[data-quick-add-form]')) {
     event.preventDefault();
     const status = quickAddStatus;
@@ -351,7 +499,7 @@ function handleDrop({ id, zone, beforeId, afterId }) {
   const status = zone.dataset.status;
   const order = orderBetween(getTask(beforeId)?.order ?? null, getTask(afterId)?.order ?? null);
   setTaskStatus(id, status, order);
-  if (status !== task.status) toast(status === 'done' ? `Completed “${task.title}”` : `Moved to ${statusLabel(status)}`);
+  if (status !== task.status) toast(status === 'done' ? `Completed “${task.title}”` : `Moved to ${columnName(task.boardId, status)}`);
 }
 
 export default {
@@ -367,17 +515,22 @@ export default {
     el.addEventListener('change', handleChange);
     el.addEventListener('submit', handleSubmit);
     el.addEventListener('keydown', handleKeydown);
+    el.addEventListener('focusout', handleFocusOut);
     bindTaskActions(el);
-    sortable = createSortable(el, { item: '.task-card', zone: '[data-drop-zone]', onDrop: handleDrop });
+    // Cards on archived boards have no drag id, so they can't be picked up.
+    sortable = createSortable(el, { item: '.task-card[data-drag-id]', zone: '[data-drop-zone]', onDrop: handleDrop });
     render();
   },
 
   render,
 
   unmount() {
+    // Leaving the page counts as clicking away: keep a column name being typed.
+    if (editingColumn) finishColumnRename({ save: true, fromKeyboard: false });
     sortable?.destroy();
     sortable = null;
     el = null;
     quickAddStatus = null;
+    renderedBoardId = null;
   },
 };

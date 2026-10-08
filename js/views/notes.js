@@ -12,7 +12,7 @@ import { getModules, moduleLabel } from '../models/modules.js';
 import {
   compareNotes, createNote, deleteNote, getNote, noteExcerpt, updateNote,
 } from '../models/notes.js';
-import { allProjects, allTags } from '../models/tasks.js';
+import { allProjects, allTags, tasksOnActiveBoards } from '../models/tasks.js';
 import { mountTagInput, options } from '../ui/forms.js';
 import { icon } from '../ui/icons.js';
 import { confirmDialog } from '../ui/modal.js';
@@ -114,8 +114,12 @@ function renderList() {
 
 function linkOptions(note) {
   const { tasks, events } = getState();
+  // Tasks on archived boards are left out, unless this note is already linked to one.
+  const active = tasksOnActiveBoards();
+  const linked = tasks.find((task) => task.id === note.taskId);
+  const linkable = linked && !active.includes(linked) ? [...active, linked] : [...active];
   return {
-    tasks: [...tasks].sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done') || a.title.localeCompare(b.title)),
+    tasks: linkable.sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done') || a.title.localeCompare(b.title)),
     events: [...events].sort((a, b) => a.title.localeCompare(b.title)),
     selectedTask: note.taskId,
     selectedEvent: note.eventId,
