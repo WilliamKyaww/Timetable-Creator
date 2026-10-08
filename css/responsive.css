@@ -359,13 +359,6 @@
     display: none;
   }
 
-  .calendar-filters .chip-row {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    width: 100%;
-    padding-bottom: 2px;
-  }
-
   /* Views that normally fill the panel scroll naturally on phones. */
   .view--fill {
     height: auto;
@@ -428,6 +421,19 @@
 
   .board-col {
     scroll-snap-align: start;
+  }
+
+  .board-switch {
+    max-width: 100%;
+  }
+
+  .board-row {
+    flex-wrap: wrap;
+  }
+
+  .board-row__actions {
+    width: 100%;
+    justify-content: flex-end;
   }
 
   .task-filters__search {
@@ -556,6 +562,7 @@
 }
 
 @media (hover: none) {
+  .board-col__name-icon,
   .task-card__menu,
   .subtask__remove,
   .goal__remove,

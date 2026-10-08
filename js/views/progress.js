@@ -39,25 +39,26 @@ function render() {
   const noTerm = !state.terms.length;
 
   renderPreservingFocus(el, html`
-    <header class="view-header">
-      <div>
-        <h1 class="view-header__title" tabindex="-1">Study progress</h1>
-        <p class="view-header__subtitle">Move each lecture and workshop along as you study it. Click a stage again to step back.</p>
-      </div>
-      ${tracked.length > 0 && html`
-        <div class="view-header__actions">
-          ${teachingWeekBadge([renderedDay])}
-          <label class="check-label progress-show-all">
-            <input type="checkbox" class="switch" data-action="show-all" ${showAll ? 'checked' : ''}>
-            Show all weeks
-          </label>
-        </div>`}
-    </header>
-
-    ${tracked.length > 0 && legend()}
+    <div class="view-sticky">
+      <header class="view-header">
+        <div>
+          <h1 class="view-header__title" tabindex="-1">Study Progress</h1>
+          <p class="view-header__subtitle">Move each lecture and workshop along as you study it. Click a stage again to step back.</p>
+        </div>
+        ${tracked.length > 0 && html`
+          <div class="view-header__actions">
+            ${teachingWeekBadge([renderedDay])}
+            <label class="check-label progress-show-all">
+              <input type="checkbox" class="switch" data-action="show-all" ${showAll ? 'checked' : ''}>
+              Show all weeks
+            </label>
+          </div>`}
+      </header>
+      ${tracked.length > 0 && legend()}
+    </div>
 
     ${noTerm && tracked.length > 0 && html`
-      <p class="progress-banner">${icon('info')}<span>Termwise doesn't know which week it is yet. Add your term dates in <a href="#/settings/terms">Settings → Term dates</a>.</span></p>`}
+      <p class="progress-banner">${icon('info')}<span>Temporal doesn't know which week it is yet. Add your term dates in <a href="#/settings/terms">Settings → Term dates</a>.</span></p>`}
 
     ${modules.length === 0
       ? html`<div class="card"><div class="empty">

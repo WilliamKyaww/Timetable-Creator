@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Termwise</title>
-  <meta name="description" content="Termwise — a student timetable, calendar, planner and task manager for the desktop.">
+  <title>Temporal</title>
+  <meta name="description" content="Temporal — a student timetable, calendar, planner and task manager for the desktop.">
   <meta name="theme-color" content="#e8e8e4">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -35,12 +35,13 @@
   <div class="app" id="app">
     <header class="topbar">
       <button type="button" class="icon-btn topbar__menu" data-action="toggle-nav" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"></button>
-      <a class="topbar__brand" href="#/dashboard" aria-label="Termwise home">
+      <a class="topbar__brand" href="#/dashboard" aria-label="Temporal home">
         <span class="brand-mark" data-brand-mark></span>
-        <span>Termwise</span>
+        <span>Temporal</span>
       </a>
       <div class="topbar__search" data-search></div>
       <div class="topbar__actions">
+        <div class="sim-clock" data-sim-clock hidden></div>
         <button type="button" class="icon-btn topbar__search-toggle" data-action="open-search" aria-label="Search"></button>
         <div class="topbar__history" role="group" aria-label="Undo and redo">
           <button type="button" class="icon-btn" data-action="undo" aria-label="Undo" disabled></button>
@@ -66,7 +67,7 @@
   <div id="toast-region" class="toast-region" popover="manual" role="region" aria-label="Notifications" aria-live="polite"></div>
 
   <noscript>
-    <p class="noscript">Termwise needs JavaScript enabled to run.</p>
+    <p class="noscript">Temporal needs JavaScript enabled to run.</p>
   </noscript>
 </body>
 </html>

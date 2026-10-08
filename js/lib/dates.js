@@ -31,8 +31,22 @@ export function isValidTime(value) {
   return typeof value === 'string' && TIME_PATTERN.test(value);
 }
 
+// Offset applied to the real clock while a simulated time is set (see
+// core/clock.js). Only "what time is it now" goes through here; record
+// timestamps such as createdAt always use the real time.
+let clockOffsetMs = 0;
+
+export function setClockOffset(ms) {
+  clockOffsetMs = Number.isFinite(ms) ? ms : 0;
+}
+
+/** The current date and time, as the app sees it. */
+export function now() {
+  return new Date(Date.now() + clockOffsetMs);
+}
+
 export function todayISO() {
-  return toISODate(new Date());
+  return toISODate(now());
 }
 
 export function addDays(iso, days) {
@@ -107,7 +121,7 @@ export function minutesToTime(totalMinutes) {
   return `${pad2(Math.floor(clamped / 60))}:${pad2(clamped % 60)}`;
 }
 
-export function nowMinutes(date = new Date()) {
+export function nowMinutes(date = now()) {
   return date.getHours() * 60 + date.getMinutes();
 }
 

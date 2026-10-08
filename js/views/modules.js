@@ -70,15 +70,17 @@ function renderModuleCard(module) {
 function renderOverview() {
   const modules = getModules();
   return html`
-    <header class="view-header">
-      <div>
-        <h1 class="view-header__title" tabindex="-1">Modules</h1>
-        <p class="view-header__subtitle">Each module gathers its classes, deadlines, tasks and notes.</p>
-      </div>
-      <div class="view-header__actions">
-        <button type="button" class="btn btn--primary" data-action="new-module">${icon('plus')}New module</button>
-      </div>
-    </header>
+    <div class="view-sticky">
+      <header class="view-header">
+        <div>
+          <h1 class="view-header__title" tabindex="-1">Modules</h1>
+          <p class="view-header__subtitle">Each module gathers its classes, deadlines, tasks and notes.</p>
+        </div>
+        <div class="view-header__actions">
+          <button type="button" class="btn btn--primary" data-action="new-module">${icon('plus')}New module</button>
+        </div>
+      </header>
+    </div>
     ${modules.length
       ? html`<div class="module-grid">${modules.map(renderModuleCard)}</div>`
       : html`<div class="card"><div class="empty">
@@ -188,22 +190,24 @@ function renderDetail(module) {
   const deadline = nextDeadline(assignments.length ? assignments : tasks);
 
   return html`
-    <a class="back-link" href="#/modules">${icon('arrow-left')}All modules</a>
-    <header class="view-header module-header" style="--mod: ${module.colour}">
-      <div class="module-header__main">
-        <button type="button" class="module-header__icon" data-action="colour" aria-label="Change ${module.name} colour" title="Change colour">
-          ${icon('modules')}<span class="module-header__swatch" aria-hidden="true">${icon('palette')}</span>
-        </button>
-        <div>
-          <p class="view-header__eyebrow">${module.code && html`<span class="badge badge--tinted" style="--tint: ${module.colour}">${module.code}</span>`}${module.lecturer && html`<span>${icon('user')}${module.lecturer}</span>`}</p>
-          <h1 class="view-header__title" tabindex="-1">${module.name}</h1>
+    <div class="view-sticky">
+      <a class="back-link" href="#/modules">${icon('arrow-left')}All modules</a>
+      <header class="view-header module-header" style="--mod: ${module.colour}">
+        <div class="module-header__main">
+          <button type="button" class="module-header__icon" data-action="colour" aria-label="Change ${module.name} colour" title="Change colour">
+            ${icon('modules')}<span class="module-header__swatch" aria-hidden="true">${icon('palette')}</span>
+          </button>
+          <div>
+            <p class="view-header__eyebrow">${module.code && html`<span class="badge badge--tinted" style="--tint: ${module.colour}">${module.code}</span>`}${module.lecturer && html`<span>${icon('user')}${module.lecturer}</span>`}</p>
+            <h1 class="view-header__title" tabindex="-1">${module.name}</h1>
+          </div>
         </div>
-      </div>
-      <div class="view-header__actions">
-        <button type="button" class="btn btn--secondary" data-action="edit">${icon('edit')}Edit</button>
-        <button type="button" class="btn btn--danger-ghost" data-action="delete">${icon('trash')}Delete</button>
-      </div>
-    </header>
+        <div class="view-header__actions">
+          <button type="button" class="btn btn--secondary" data-action="edit">${icon('edit')}Edit</button>
+          <button type="button" class="btn btn--danger-ghost" data-action="delete">${icon('trash')}Delete</button>
+        </div>
+      </header>
+    </div>
 
     ${module.description && html`<p class="module-description">${module.description}</p>`}
 

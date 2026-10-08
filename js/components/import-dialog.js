@@ -16,7 +16,8 @@ function hasAnyData() {
 
 function describeAdded(added) {
   const parts = [
-    [added.events, 'event'], [added.tasks, 'task'], [added.modules, 'module'], [added.notes, 'note'], [added.terms, 'term'],
+    [added.events, 'event'], [added.tasks, 'task'], [added.boards, 'board'], [added.modules, 'module'], [added.notes, 'note'],
+    [added.terms, 'term'],
   ].filter(([count]) => count > 0).map(([count, word]) => pluralise(count, word));
   return parts.length ? parts.join(', ') : '';
 }

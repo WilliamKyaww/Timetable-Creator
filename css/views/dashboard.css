@@ -31,6 +31,17 @@
   color: var(--text-secondary);
 }
 
+.dash-hero__next {
+  margin-top: 2px;
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+}
+
+.dash-hero__next strong {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+
 .dash-clock {
   display: flex;
   flex-direction: column;

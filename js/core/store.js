@@ -38,7 +38,7 @@ const historyListeners = new Set();
 let coalesceBlocked = false;
 
 const NOUNS = {
-  events: 'event', tasks: 'task', modules: 'module', notes: 'note', eventTypes: 'event type',
+  events: 'event', tasks: 'task', boards: 'board', modules: 'module', notes: 'note', eventTypes: 'event type',
   terms: 'term', planner: 'planner', settings: 'settings', profiles: 'profile',
 };
 const VERBS = { insert: 'Added', update: 'Edited', remove: 'Deleted' };

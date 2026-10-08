@@ -1,4 +1,4 @@
-/* Tasks: board, cards, list table, task rows and the task detail form. */
+/* Tasks: board switcher, board, cards, list table, task rows and the task detail form. */
 
 .text-danger {
   color: var(--danger-text);
@@ -27,6 +27,133 @@
 
 .task-filters__toggle {
   display: none;
+}
+
+/* Board switcher (next to the page title) ------------------------------------ */
+
+.tasks-header__titles {
+  min-width: 0;
+}
+
+.tasks-header__title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  min-width: 0;
+}
+
+.board-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.board-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 320px;
+  height: var(--control-height);
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+  transition: background var(--duration-fast), border-color var(--duration-fast);
+}
+
+.board-switch:hover,
+.board-switch[aria-expanded='true'] {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.board-switch svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+.board-switch__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-switch .board-switch__chevron {
+  width: 14px;
+  height: 14px;
+}
+
+.board-archived .btn {
+  flex-shrink: 0;
+}
+
+/* Archived boards dialog */
+
+.board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.board-row__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--surface-sunken);
+  color: var(--text-tertiary);
+}
+
+.board-row__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.board-row__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.board-row__text strong {
+  display: block;
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-row__text small {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+.board-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 /* Status indicators (shape + colour, never colour alone) */
@@ -85,9 +212,59 @@
 }
 
 .board-col__title {
+  display: flex;
+  min-width: 0;
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   letter-spacing: 0.01em;
+}
+
+/* The column name is a button: click it to rename the column. Its hover
+   background bleeds into the gaps so the text lines up with read-only titles. */
+.board-col__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  margin: -3px -3px -3px -6px;
+  padding: 3px 3px 3px 6px;
+  border-radius: var(--radius-xs);
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: left;
+  transition: background var(--duration-fast);
+}
+
+.board-col__name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-col__name:hover {
+  background: var(--surface-hover);
+}
+
+.board-col__name-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+
+.board-col__name:hover .board-col__name-icon,
+.board-col__name:focus-visible .board-col__name-icon {
+  opacity: 1;
+}
+
+.board-col__name-input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  font-weight: var(--weight-semibold);
 }
 
 .board-col__count {
@@ -249,6 +426,10 @@
 .task-card__menu:focus-visible,
 .task-card__menu[aria-expanded='true'] {
   opacity: 1;
+}
+
+.task-card.is-read-only {
+  cursor: default;
 }
 
 .task-card.is-done .task-card__title {
@@ -526,10 +707,50 @@
   width: 118px;
 }
 
+.status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
 /* Task detail form ------------------------------------------------------------ */
 
 .modal--task .modal__body {
   padding-top: 0;
+}
+
+/* Read-only task (archived board): every control sits in a disabled fieldset. */
+.task-form__lock {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.task-form__lock :disabled {
+  cursor: default;
+}
+
+.task-form__lock .subtask--new,
+.task-form__lock .subtask__remove,
+.task-form__lock .tag-input__chip button,
+.task-form__lock [data-action='new-note'] {
+  display: none;
+}
+
+.modal__hint--archived {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modal__hint--archived svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .task-form {

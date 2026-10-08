@@ -1,19 +1,45 @@
-// Desktop shell: runs Termwise in its own window instead of a browser tab.
+// Desktop shell: runs Temporal in its own window instead of a browser tab.
 // Usage: npm start        (run from source; Ctrl+R reloads after edits)
 //        npm run dist     (build the Windows installer into dist/)
 //
 // The app is served from a private app://termwise/ address rather than a
 // local port, so it never clashes with other dev servers. Data stays in
-// localStorage, saved under %APPDATA%\Termwise.
+// localStorage, saved under %APPDATA%\Temporal.
 
 import { app, BrowserWindow, ipcMain, Menu, nativeTheme, net, protocol, screen, shell } from 'electron';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const ROOT = app.getAppPath();
+// The origin and app ID keep the app's original name, Termwise. The origin
+// decides which localStorage the page sees, and the ID ties the installer and
+// taskbar to the existing install, so renaming either would lose data or
+// leave a second copy installed.
 const ORIGIN = 'app://termwise';
 const APP_ID = 'io.github.williamkyaww.termwise';
+const LEGACY_DATA_FOLDER = 'Termwise';
+
+/**
+ * Electron names the data folder after the app, so the rename to Temporal
+ * would otherwise start from an empty planner. On the first launch after it,
+ * move %APPDATA%\Termwise to %APPDATA%\Temporal. If the folder can't be moved
+ * (an old copy is still open), keep using it where it is.
+ */
+function adoptLegacyDataFolder() {
+  const current = app.getPath('userData');
+  const legacy = join(app.getPath('appData'), LEGACY_DATA_FOLDER);
+  if (!existsSync(legacy) || existsSync(join(current, 'Local Storage'))) return;
+  try {
+    renameSync(legacy, current);
+  } catch {
+    app.setPath('userData', legacy);
+  }
+}
+
+// Must run before anything reads or creates the data folder.
+adoptLegacyDataFolder();
+
 const STATE_FILE = join(app.getPath('userData'), 'window-state.json');
 const THEME_SETTINGS = ['system', 'light', 'dark'];
 // Matches --bg-app in css/tokens.css, shown while the window resizes.
@@ -104,7 +130,7 @@ function createWindow() {
     y: saved.y,
     minWidth: 800,
     minHeight: 560,
-    title: 'Termwise',
+    title: 'Temporal',
     icon: join(ROOT, 'assets', 'icon.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? BACKGROUND.dark : BACKGROUND.light,
     show: false,
@@ -159,7 +185,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
     Menu.setApplicationMenu(null);
-    // Termwise needs no camera, notifications, location, etc.
+    // Temporal needs no camera, notifications, location, etc.
     app.on('web-contents-created', (_event, webContents) => {
       webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     });

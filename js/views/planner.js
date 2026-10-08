@@ -19,7 +19,9 @@ import { expandOccurrences } from '../models/occurrences.js';
 import {
   addWeekGoal, getDayNote, getWeekGoals, removeWeekGoal, setDayNote, toggleWeekGoal, weekKey,
 } from '../models/planner.js';
-import { compareByUrgency, createTask, getTask, isDone, updateTask } from '../models/tasks.js';
+import {
+  compareByUrgency, createTask, getTask, isDone, tasksOnActiveBoards, updateTask,
+} from '../models/tasks.js';
 import { icon } from '../ui/icons.js';
 import { openMenu } from '../ui/menu.js';
 import { toast } from '../ui/toast.js';
@@ -28,7 +30,6 @@ const BACKLOG_LIMIT = 8;
 const NOTE_SAVE_DELAY_MS = 500;
 
 let el = null;
-let scroller = null;
 let sortable = null;
 let weekStart = null;
 let renderedDay = null;
@@ -76,7 +77,7 @@ function renderGoals(key) {
 }
 
 function renderBacklog() {
-  const tasks = getState().tasks
+  const tasks = tasksOnActiveBoards()
     .filter((task) => !isDone(task) && !task.plannedDate)
     .sort(compareByUrgency);
   const visible = showFullBacklog ? tasks : tasks.slice(0, BACKLOG_LIMIT);
@@ -158,12 +159,12 @@ function render() {
   const occurrences = expandOccurrences(state.events, days[0], days[6]);
   const key = weekKey(days[0]);
   const isCurrentWeek = days.includes(todayISO());
-  const weekTasks = state.tasks.filter((task) => days.includes(task.plannedDate) || days.includes(task.dueDate));
+  const weekTasks = tasksOnActiveBoards(state).filter((task) => days.includes(task.plannedDate) || days.includes(task.dueDate));
   const weekDone = weekTasks.filter(isDone).length;
   renderedDay = todayISO();
 
   renderPreservingFocus(el, html`
-    <div class="view-sticky" data-sticky>
+    <div class="view-sticky">
       <header class="view-header planner-header">
         <div>
           <h1 class="view-header__title" tabindex="-1">Weekly Planner</h1>
@@ -188,15 +189,9 @@ function render() {
     </div>
 
     <div class="planner-days">
-      ${days.map((date) => renderDay(date, occurrences.filter((occ) => occ.date === date), state.tasks))}
+      ${days.map((date) => renderDay(date, occurrences.filter((occ) => occ.date === date), tasksOnActiveBoards(state)))}
     </div>
   `.toString());
-  updateStuck();
-}
-
-/** Adds a divider under the sticky header once the days scroll beneath it. */
-function updateStuck() {
-  el?.querySelector('[data-sticky]')?.classList.toggle('is-stuck', Boolean(scroller && scroller.scrollTop > 2));
 }
 
 function goToWeek(date) {
@@ -288,8 +283,6 @@ export default {
   title: 'Planner',
 
   mount(container) {
-    scroller = container;
-    scroller.addEventListener('scroll', updateStuck, { passive: true });
     el = document.createElement('div');
     el.className = 'view planner-view';
     container.append(el);
@@ -307,8 +300,6 @@ export default {
   render,
 
   unmount() {
-    scroller?.removeEventListener('scroll', updateStuck);
-    scroller = null;
     saveNotes.flush();
     sortable?.destroy();
     sortable = null;

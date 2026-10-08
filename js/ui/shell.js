@@ -1,11 +1,15 @@
 // Application chrome: sidebar navigation, mobile drawer and top bar actions.
 
+import {
+  describeMoment, isSimulated, onClockChange, useRealTime,
+} from '../core/clock.js';
 import { currentRoute, onRouteChange } from '../core/router.js';
-import { getState, subscribe } from '../core/store.js';
+import { subscribe } from '../core/store.js';
 import { $, renderPreservingFocus } from '../lib/dom.js';
 import { html } from '../lib/html.js';
-import { todayISO } from '../lib/dates.js';
+import { now, todayISO } from '../lib/dates.js';
 import { getModules } from '../models/modules.js';
+import { tasksOnActiveBoards } from '../models/tasks.js';
 import { updateSettings } from '../models/settings.js';
 import { openModuleForm } from '../forms/module-form.js';
 import { profileSwitcherButton } from '../components/profile-switcher.js';
@@ -14,6 +18,9 @@ import { openQuickAddMenu } from './quick-add.js';
 import { openShortcutsDialog } from './shortcuts.js';
 import { currentTheme } from './theme.js';
 import { focusSearch } from './search.js';
+import { toast } from './toast.js';
+
+const SIM_CLOCK_REFRESH_MS = 30 * 1000;
 
 export const NAV_ITEMS = [
   { route: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
@@ -32,7 +39,7 @@ const BRAND_MARK = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3
 
 function taskCounts() {
   const today = todayISO();
-  const open = getState().tasks.filter((task) => task.status !== 'done');
+  const open = tasksOnActiveBoards().filter((task) => task.status !== 'done');
   return { open: open.length, overdue: open.filter((task) => task.dueDate && task.dueDate < today).length };
 }
 
@@ -93,6 +100,17 @@ function setNavOpen(open) {
   if (open) $('#sidebar .nav-link')?.focus();
 }
 
+/** A reminder in the top bar while a simulated date and time is set (Settings → Developer). */
+function renderSimClock() {
+  const slot = $('[data-sim-clock]');
+  slot.hidden = !isSimulated();
+  slot.innerHTML = isSimulated() ? html`
+    <a class="sim-clock__label" href="#/settings/developer" title="Simulated date and time. Change it in Settings → Developer.">
+      ${icon('clock')}<span>Simulated: ${describeMoment(now())}</span>
+    </a>
+    <button type="button" class="sim-clock__reset" data-action="real-time" aria-label="Use real time" title="Use real time">${icon('x')}</button>`.toString() : '';
+}
+
 function renderThemeToggle() {
   const button = $('[data-action="toggle-theme"]');
   const dark = currentTheme() === 'dark';
@@ -135,6 +153,10 @@ export function initShell() {
       case 'new-module':
         openModuleForm();
         break;
+      case 'real-time':
+        useRealTime();
+        toast('Back to real time');
+        break;
       default:
     }
   });
@@ -160,6 +182,32 @@ export function initShell() {
       queued = false;
       renderSidebar();
       renderThemeToggle();
+      renderSimClock();
     });
   });
+  renderSimClock();
+  onClockChange(renderSimClock);
+  setInterval(renderSimClock, SIM_CLOCK_REFRESH_MS);
+  trackStickyHeader($('#main'));
+}
+
+/**
+ * Keeps content that is scrolled to or focused clear of the current view's
+ * sticky header (.view-sticky), by giving the panel a matching scroll-padding.
+ */
+function trackStickyHeader(main) {
+  let observed = null;
+  const resizes = new ResizeObserver(() => {
+    main.style.setProperty('--sticky-height', `${observed?.offsetHeight || 0}px`);
+  });
+  const update = () => {
+    const header = main.querySelector('.view-sticky');
+    if (header === observed) return;
+    if (observed) resizes.unobserve(observed);
+    observed = header;
+    if (header) resizes.observe(header);
+    else main.style.setProperty('--sticky-height', '0px');
+  };
+  new MutationObserver(update).observe(main, { childList: true, subtree: true });
+  update();
 }
