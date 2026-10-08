@@ -10,7 +10,6 @@ import {
 import { renderPreservingFocus } from '../lib/dom.js';
 import { html } from '../lib/html.js';
 import { openEventDetails } from '../components/event-details.js';
-import { activeFilterLabels, filterButton, moduleAndTypeItems } from '../components/event-filters.js';
 import { saveMove } from '../components/event-move.js';
 import { openModuleColourMenu } from '../components/module-colour.js';
 import { profileSwitcherButton } from '../components/profile-switcher.js';
@@ -23,7 +22,7 @@ import { openModuleForm } from '../forms/module-form.js';
 import {
   eventGroup, getEventType, groupsInUse, isClass,
 } from '../models/events.js';
-import { getModule, getModules } from '../models/modules.js';
+import { getModule, getModules, moduleLabel } from '../models/modules.js';
 import { expandOccurrences } from '../models/occurrences.js';
 import { icon } from '../ui/icons.js';
 import { openMenu } from '../ui/menu.js';
@@ -102,8 +101,20 @@ function renderFilterStrip(state) {
             </button>`)}
         </div>`}
       <span class="toolbar__spacer"></span>
-      ${filterButton(activeFilterLabels(filters, state), { idleLabel: 'Filter by module or event type' })}
+      ${filterButton(state)}
     </div>`;
+}
+
+/** Module and event-type filters live in one menu to keep the header compact. */
+function filterButton(state) {
+  const module = filters.moduleId && getModule(filters.moduleId);
+  const type = filters.typeId && state.eventTypes.find((item) => item.id === filters.typeId);
+  const active = [module && (module.code || module.name), type?.name].filter(Boolean);
+  return html`
+    <button type="button" class="btn btn--sm ${active.length ? 'btn--soft' : 'btn--ghost'} filter-button" data-action="filter-menu"
+      aria-label="${active.length ? `Filters: ${active.join(', ')}` : 'Filter by module or event type'}">
+      ${icon('filter')}${active.length ? active.join(' · ') : 'Filters'}
+    </button>`;
 }
 
 function setFilter(key, value) {
@@ -112,9 +123,29 @@ function setFilter(key, value) {
   render();
 }
 
-/** Module and event-type filters live in one menu to keep the header compact. */
 function openFilterMenu(anchor) {
-  openMenu(anchor, moduleAndTypeItems(filters, setFilter), { label: 'Filters' });
+  const state = getState();
+  const usedTypeIds = new Set(state.events.map((event) => event.typeId));
+  const types = state.eventTypes.filter((type) => usedTypeIds.has(type.id));
+  openMenu(anchor, [
+    { heading: 'Module' },
+    { label: 'All modules', checked: !filters.moduleId, onSelect: () => setFilter('moduleId', '') },
+    ...getModules().map((module) => ({
+      label: moduleLabel(module),
+      swatch: module.colour,
+      checked: filters.moduleId === module.id,
+      onSelect: () => setFilter('moduleId', module.id),
+    })),
+    { separator: true },
+    { heading: 'Event type' },
+    { label: 'All types', checked: !filters.typeId, onSelect: () => setFilter('typeId', '') },
+    ...types.map((type) => ({
+      label: type.name,
+      swatch: type.colour,
+      checked: filters.typeId === type.id,
+      onSelect: () => setFilter('typeId', type.id),
+    })),
+  ], { label: 'Filters' });
 }
 
 /** The type a new event gets when added from the grid, based on what is being shown. */

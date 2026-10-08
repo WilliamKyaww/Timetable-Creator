@@ -1,7 +1,9 @@
-// Calendar with month, week and day views. Shows timetable classes, personal
-// events, tasks with due dates and assignment deadlines together.
+// Calendar with month, week and day views. Shows personal events, tasks with
+// due dates and assignment deadlines together. Classes, study and wellbeing
+// sessions are left out: they repeat every week and already fill the timetable.
 
 import { fmtMinutes, fmtTime, fmtTimeRange } from '../core/format.js';
+import { CLASS_GROUP, EVENT_TYPE_GROUPS } from '../core/schema.js';
 import { getState } from '../core/store.js';
 import { getPref, setPref } from '../core/ui-prefs.js';
 import {
@@ -12,7 +14,6 @@ import { renderPreservingFocus } from '../lib/dom.js';
 import { html } from '../lib/html.js';
 import { groupBy } from '../lib/utils.js';
 import { openEventDetails } from '../components/event-details.js';
-import { activeFilterLabels, filterButton, moduleAndTypeItems } from '../components/event-filters.js';
 import { saveMove } from '../components/event-move.js';
 import { bindTaskActions } from '../components/task-actions.js';
 import { renderTaskRow } from '../components/task-card.js';
@@ -21,25 +22,31 @@ import {
 } from '../components/time-grid.js';
 import { openEventForm } from '../forms/event-form.js';
 import { openTaskForm } from '../forms/task-form.js';
-import { eventColour } from '../models/events.js';
-import { getModule } from '../models/modules.js';
+import { eventColour, eventGroup, groupsInUse } from '../models/events.js';
+import { getModule, getModules, moduleLabel } from '../models/modules.js';
 import { expandOccurrences } from '../models/occurrences.js';
 import { getDayNote } from '../models/planner.js';
 import { compareByUrgency, isDone, tasksOnActiveBoards } from '../models/tasks.js';
+import { options } from '../ui/forms.js';
 import { icon } from '../ui/icons.js';
-import { openMenu } from '../ui/menu.js';
 
 const MODES = [
   { id: 'month', label: 'Month' },
   { id: 'week', label: 'Week' },
   { id: 'day', label: 'Day' },
 ];
-// Every event is shown (narrowed by module or type); tasks and deadlines can each be hidden.
+// Categories that belong on the timetable and never appear on the calendar.
+const TIMETABLE_GROUPS = new Set([CLASS_GROUP, 'study', 'wellbeing']);
+const isTimetableGroup = (id) => TIMETABLE_GROUPS.has(id);
+// The other event categories, plus tasks and deadlines, can each be shown or hidden.
 const TASK_SOURCES = [
-  { id: 'tasks', label: 'Tasks with a due date', hiddenLabel: 'No tasks', icon: 'check-circle' },
-  { id: 'deadlines', label: 'Assignment deadlines', hiddenLabel: 'No deadlines', icon: 'flag' },
+  { id: 'tasks', label: 'Tasks', icon: 'check-circle', hint: 'Tasks with a due date' },
+  { id: 'deadlines', label: 'Deadlines', icon: 'flag', hint: 'Assignment deadlines' },
 ];
-const ALL_SOURCES = TASK_SOURCES.map((source) => source.id);
+const ALL_SOURCES = [
+  ...EVENT_TYPE_GROUPS.map((group) => group.id).filter((id) => !isTimetableGroup(id)),
+  ...TASK_SOURCES.map((source) => source.id),
+];
 
 const DEFAULT_MONTH_CAPACITY = 3;
 const COMPACT_QUERY = window.matchMedia('(max-width: 640px)');
@@ -53,7 +60,6 @@ let cursor = todayISO();
 let renderedDay = null;
 let mode = getPref('calendar.mode', 'month');
 const filters = {
-  // Older versions also stored event categories here; those are ignored now.
   sources: new Set(getPref('calendar.show', ALL_SOURCES).filter((id) => ALL_SOURCES.includes(id))),
   moduleId: getPref('calendar.moduleId', ''),
   typeId: getPref('calendar.typeId', ''),
@@ -66,6 +72,8 @@ function saveFilters() {
 }
 
 function eventMatches(event) {
+  // Timetable categories are never in `sources`, so their events never show.
+  if (!filters.sources.has(eventGroup(event))) return false;
   if (filters.moduleId && event.moduleId !== filters.moduleId) return false;
   if (filters.typeId && event.typeId !== filters.typeId) return false;
   return true;
@@ -208,46 +216,15 @@ function periodLabel() {
   return `${formatDate(days[0], sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'short' })} – ${formatDate(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`;
 }
 
-/** What the Filters button says: the module and type in use, and any hidden tasks or deadlines. */
-function activeFilters(state) {
-  const hidden = TASK_SOURCES.filter((source) => !filters.sources.has(source.id));
-  const sources = hidden.length === TASK_SOURCES.length ? ['Events only'] : hidden.map((source) => source.hiddenLabel);
-  return [...activeFilterLabels(filters, state), ...sources];
-}
-
-function setFilter(key, value) {
-  filters[key] = value;
-  saveFilters();
-  render();
-}
-
-function toggleSource(id) {
-  if (filters.sources.has(id)) filters.sources.delete(id);
-  else filters.sources.add(id);
-  saveFilters();
-  render();
-}
-
-function openFilterMenu(anchor) {
-  openMenu(anchor, [
-    { heading: 'Show' },
-    ...TASK_SOURCES.map((source) => ({
-      label: source.label,
-      icon: source.icon,
-      toggle: true,
-      checked: filters.sources.has(source.id),
-      onSelect: () => toggleSource(source.id),
-    })),
-    { separator: true },
-    ...moduleAndTypeItems(filters, setFilter),
-  ], { label: 'Calendar filters' });
-}
-
 function render() {
   if (!el) return;
   const state = getState();
   if (filters.moduleId && !state.modules.some((module) => module.id === filters.moduleId)) filters.moduleId = '';
-  if (filters.typeId && !state.eventTypes.some((type) => type.id === filters.typeId)) filters.typeId = '';
+  // Types in timetable categories have nothing to show here.
+  const calendarTypes = state.eventTypes.filter((type) => !isTimetableGroup(type.group));
+  if (filters.typeId && !calendarTypes.some((type) => type.id === filters.typeId)) filters.typeId = '';
+  const usedTypeIds = new Set(state.events.map((event) => event.typeId));
+  const types = calendarTypes.filter((type) => usedTypeIds.has(type.id) || type.id === filters.typeId);
   renderedDay = todayISO();
   const body = mode === 'month' ? renderMonth() : mode === 'week' ? renderWeek() : renderDay();
 
@@ -263,12 +240,29 @@ function render() {
       <div class="segmented" role="group" aria-label="Calendar view">
         ${MODES.map((item) => html`<button type="button" data-mode="${item.id}" aria-pressed="${String(item.id === mode)}">${item.label}</button>`)}
       </div>
-      ${filterButton(activeFilters(state), { idleLabel: 'Filter the calendar' })}
       <div class="calendar-bar__actions">
         <button type="button" class="btn btn--secondary" data-action="add-task">${icon('flag')}Deadline</button>
         <button type="button" class="btn btn--primary" data-action="add-event">${icon('plus')}New event</button>
       </div>
     </header>
+
+    <div class="toolbar calendar-filters" aria-label="Calendar filters">
+      <div class="chip-row" role="group" aria-label="Show">
+        ${[...groupsInUse(state).filter((group) => !isTimetableGroup(group.id)), ...TASK_SOURCES].map((source) => html`
+          <button type="button" class="chip" data-source="${source.id}" aria-pressed="${String(filters.sources.has(source.id))}" title="${source.hint}">${icon(source.icon)}${source.label}</button>`)}
+      </div>
+      <span class="toolbar__spacer"></span>
+      <label class="sr-only" for="cal-module">Filter by module</label>
+      <select class="select select--sm select--inline" id="cal-module" data-filter="moduleId">
+        <option value="">All modules</option>
+        ${options(getModules().map((module) => ({ id: module.id, label: moduleLabel(module) })), filters.moduleId)}
+      </select>
+      <label class="sr-only" for="cal-type">Filter by event type</label>
+      <select class="select select--sm select--inline" id="cal-type" data-filter="typeId">
+        <option value="">All event types</option>
+        ${options(types.map((type) => ({ id: type.id, label: type.name })), filters.typeId)}
+      </select>
+    </div>
 
     <div class="calendar-body calendar-body--${mode}">${body}</div>
   `.toString());
@@ -338,10 +332,17 @@ function handleClick(event) {
     setMode(modeButton.dataset.mode);
     return;
   }
-  const actionButton = target.closest('[data-action]');
-  const action = actionButton?.dataset.action;
-  if (action === 'filter-menu') openFilterMenu(actionButton);
-  else if (action === 'prev') step(-1);
+  const source = target.closest('[data-source]');
+  if (source) {
+    const id = source.dataset.source;
+    if (filters.sources.has(id)) filters.sources.delete(id);
+    else filters.sources.add(id);
+    saveFilters();
+    render();
+    return;
+  }
+  const action = target.closest('[data-action]')?.dataset.action;
+  if (action === 'prev') step(-1);
   else if (action === 'next') step(1);
   else if (action === 'today') {
     cursor = todayISO();
@@ -349,6 +350,14 @@ function handleClick(event) {
     if (mode !== 'month') scrollToWorkingHours(el);
   } else if (action === 'add-event') createEventOn(mode === 'month' ? todayISO() : cursor);
   else if (action === 'add-task') openTaskForm({ defaults: { kind: 'assignment', priority: 'high', dueDate: mode === 'day' ? cursor : null } });
+}
+
+function handleChange(event) {
+  const key = event.target.dataset.filter;
+  if (!key) return;
+  filters[key] = event.target.value;
+  saveFilters();
+  render();
 }
 
 export default {
@@ -359,6 +368,7 @@ export default {
     el.className = 'view view--fill calendar-view';
     container.append(el);
     el.addEventListener('click', handleClick);
+    el.addEventListener('change', handleChange);
     bindTaskActions(el);
     attachTimeGrid(el, {
       onOpen: (eventId, date) => openEventDetails(eventId, { date }),

@@ -31,9 +31,8 @@ export function closeActiveMenu() {
 
 /**
  * Opens a menu anchored to `anchor`.
- * Items: { label, icon?, hint?, danger?, checked?, toggle?, disabled?, swatch?, onSelect } | { separator: true }
+ * Items: { label, icon?, hint?, danger?, checked?, disabled?, swatch?, onSelect } | { separator: true }
  *   | { heading: 'Label' } | { swatches: [{ value, name }], selected, label, onSelect(value) } — a grid of colour choices.
- * `checked` makes an item one of a set of choices; with `toggle` it is an on/off switch instead.
  * A `disabled` item stays focusable (so its hint can explain why) but does nothing.
  */
 export function openMenu(anchor, items, { align = 'end', label = 'Options' } = {}) {
@@ -66,8 +65,7 @@ export function openMenu(anchor, items, { align = 'end', label = 'Options' } = {
         </div>`;
     }
     const index = actionable.push(item) - 1;
-    let role = 'menuitem';
-    if (item.checked !== undefined) role = item.toggle ? 'menuitemcheckbox' : 'menuitemradio';
+    const role = item.checked === undefined ? 'menuitem' : 'menuitemradio';
     return html`
       <button type="button" class="menu__item ${item.danger ? 'menu__item--danger' : ''}" role="${role}"
         ${item.checked !== undefined ? html`aria-checked="${item.checked ? 'true' : 'false'}"` : ''}

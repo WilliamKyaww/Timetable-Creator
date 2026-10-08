@@ -359,6 +359,13 @@
     display: none;
   }
 
+  .calendar-filters .chip-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 2px;
+  }
+
   /* Views that normally fill the panel scroll naturally on phones. */
   .view--fill {
     height: auto;

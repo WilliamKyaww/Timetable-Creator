@@ -47,9 +47,10 @@ Temporal gives you one connected system for a university term. For example, you 
 
 **Calendar**
 - Month, week and day views, with Previous, Today and Next navigation
-- Shows timetable classes, personal events, tasks with due dates and assignment deadlines, each styled differently
-- One **Filters** menu, like the timetable's, to hide tasks or deadlines, or to show a single module or event type. Every category of event is always shown.
-- Personal events (gym, dentist, birthdays, travel…) share the calendar with university events
+- Shows personal events, tasks with due dates and assignment deadlines, each styled differently
+- Classes, study and wellbeing sessions stay on the timetable and aren't shown here, so the calendar isn't crowded by things that happen every week
+- Filters for the remaining categories (extracurricular, social, life admin, other), plus tasks, deadlines, module and event type
+- Personal events (dentist, birthdays, travel…) and deadlines are easy to spot across the month
 
 **Weekly planner**
 - Goals for the week, with progress
@@ -240,8 +241,8 @@ js/
     sortable.js            Drag-and-drop between lists using pointer events (mouse and touch)
   ui/                      App-wide UI: modal, toast, menu, forms, icons, search, shell, shortcuts, theme, quick-add
   components/              Pieces shared between views: time grid, task card, task actions, event details,
-                           profile switcher, board switcher, event filters menu, module colour menu,
-                           import dialog, study progress card
+                           profile switcher, board switcher, module colour menu, import dialog,
+                           study progress card
   forms/                   Event, task, module and teaching-plan forms
   views/                   One module per page: dashboard, timetable, calendar, planner, tasks, modules, progress,
                            notes, settings
