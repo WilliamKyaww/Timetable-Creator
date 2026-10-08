@@ -1,7 +1,13 @@
-// Settings sections for profiles and term dates (both apply per profile).
+// Settings sections for profiles and term dates (both apply per profile), and
+// developer tools.
 
+import {
+  describeMoment, isSimulated, simulateTime, useRealTime,
+} from '../core/clock.js';
 import { getData, getState } from '../core/store.js';
-import { addDays, formatDate, startOfWeek, todayISO } from '../lib/dates.js';
+import {
+  addDays, formatDate, now, startOfWeek, toISODate, todayISO,
+} from '../lib/dates.js';
 import { html } from '../lib/html.js';
 import { pluralise } from '../lib/utils.js';
 import { teachingWeek } from '../lib/weeks.js';
@@ -193,6 +199,58 @@ export function handleTermChange(target) {
       if (endDate < startDate) toast('The break must end after it starts.', { type: 'error' });
       else updateTerm(id, { breaks: [{ startDate, endDate }] });
     }
+    return true;
+  }
+  return false;
+}
+
+// Developer tools ----------------------------------------------------------------
+
+const pad2 = (value) => String(value).padStart(2, '0');
+
+export function renderDeveloperSection() {
+  const current = now();
+  const value = `${toISODate(current)}T${pad2(current.getHours())}:${pad2(current.getMinutes())}`;
+  return html`
+    <section class="card settings-section" id="settings-developer" aria-labelledby="set-developer">
+      <div class="card__header">
+        <h2 class="card__title" id="set-developer">${icon('clock')}Developer</h2>
+        <span class="card__subtitle">For testing</span>
+      </div>
+      <div class="card__body">
+        <div class="setting-row">
+          <div class="setting-row__text">
+            <label class="setting-row__label" for="set-sim-time">Simulate date & time</label>
+            <p class="setting-row__description">Try time-based features, like the dashboard’s next class or the current teaching week, on another day.
+              The clock keeps running from the time you set, until you choose real time or restart Termwise.</p>
+            ${isSimulated() && html`<p class="settings-sim__status">${icon('clock')}Termwise thinks it’s ${describeMoment(current)}.</p>`}
+          </div>
+          <div class="setting-row__control settings-sim__controls">
+            <input type="datetime-local" class="input input--sm" id="set-sim-time" value="${value}">
+            <button type="button" class="btn btn--secondary btn--sm" data-sim-apply>Simulate</button>
+            ${isSimulated() && html`<button type="button" class="btn btn--ghost btn--sm" data-sim-reset>Use real time</button>`}
+          </div>
+        </div>
+      </div>
+    </section>`;
+}
+
+/** Returns true when the click was handled. */
+export function handleDeveloperClick(event) {
+  if (event.target.closest('[data-sim-apply]')) {
+    const input = event.target.closest('.settings-section').querySelector('#set-sim-time');
+    const date = new Date(input.value);
+    if (!input.value || Number.isNaN(date.getTime())) {
+      toast('Choose a date and time to simulate.', { type: 'error' });
+    } else {
+      simulateTime(date);
+      toast(`Simulating ${describeMoment(date)}`);
+    }
+    return true;
+  }
+  if (event.target.closest('[data-sim-reset]')) {
+    useRealTime();
+    toast('Back to real time');
     return true;
   }
   return false;

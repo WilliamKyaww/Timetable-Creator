@@ -1,7 +1,9 @@
 // Application entry point.
 
-import { currentView, initRouter, registerView } from './core/router.js';
+import { initClock, onClockChange } from './core/clock.js';
+import { currentView, initRouter, refreshView, registerView } from './core/router.js';
 import { initStore, onSaveError } from './core/store.js';
+import { now } from './lib/dates.js';
 import { initProfileSwitcher } from './components/profile-switcher.js';
 import { initSearch } from './ui/search.js';
 import { initShell } from './ui/shell.js';
@@ -24,9 +26,9 @@ const TICK_INTERVAL_MS = 30 * 1000;
 
 /** Lets time-aware views refresh clocks, "now" lines and relative dates. */
 function startTicker() {
-  let lastMinute = new Date().getMinutes();
+  let lastMinute = now().getMinutes();
   setInterval(() => {
-    const minute = new Date().getMinutes();
+    const minute = now().getMinutes();
     if (minute === lastMinute) return;
     lastMinute = minute;
     // Don't re-render underneath an open dialog, menu or drag.
@@ -36,6 +38,7 @@ function startTicker() {
 }
 
 function start() {
+  initClock();
   const { corrupted, persistent } = initStore();
   initTheme();
   initShell();
@@ -59,13 +62,14 @@ function start() {
   initRouter(main);
   initShortcuts();
   startTicker();
+  onClockChange(refreshView);
 
   onSaveError((message) => toast(message, { type: 'error', duration: 8000 }));
   if (corrupted) {
     toast('Your saved data could not be read, so a fresh planner was started. The unreadable copy was kept in storage.', { type: 'error', duration: 10000 });
   }
   if (!persistent) {
-    toast('Browser storage is unavailable — changes will be lost when you close this tab.', { type: 'error', duration: 10000 });
+    toast('Storage is unavailable — changes will be lost when you close Termwise.', { type: 'error', duration: 10000 });
   }
 }
 

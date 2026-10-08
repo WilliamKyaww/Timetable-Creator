@@ -28,7 +28,6 @@ const BACKLOG_LIMIT = 8;
 const NOTE_SAVE_DELAY_MS = 500;
 
 let el = null;
-let scroller = null;
 let sortable = null;
 let weekStart = null;
 let renderedDay = null;
@@ -163,7 +162,7 @@ function render() {
   renderedDay = todayISO();
 
   renderPreservingFocus(el, html`
-    <div class="view-sticky" data-sticky>
+    <div class="view-sticky">
       <header class="view-header planner-header">
         <div>
           <h1 class="view-header__title" tabindex="-1">Weekly Planner</h1>
@@ -191,12 +190,6 @@ function render() {
       ${days.map((date) => renderDay(date, occurrences.filter((occ) => occ.date === date), state.tasks))}
     </div>
   `.toString());
-  updateStuck();
-}
-
-/** Adds a divider under the sticky header once the days scroll beneath it. */
-function updateStuck() {
-  el?.querySelector('[data-sticky]')?.classList.toggle('is-stuck', Boolean(scroller && scroller.scrollTop > 2));
 }
 
 function goToWeek(date) {
@@ -288,8 +281,6 @@ export default {
   title: 'Planner',
 
   mount(container) {
-    scroller = container;
-    scroller.addEventListener('scroll', updateStuck, { passive: true });
     el = document.createElement('div');
     el.className = 'view planner-view';
     container.append(el);
@@ -307,8 +298,6 @@ export default {
   render,
 
   unmount() {
-    scroller?.removeEventListener('scroll', updateStuck);
-    scroller = null;
     saveNotes.flush();
     sortable?.destroy();
     sortable = null;

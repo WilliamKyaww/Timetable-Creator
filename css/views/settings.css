@@ -59,6 +59,35 @@
   margin-top: var(--space-3);
 }
 
+.settings-sim__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-2);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.settings-sim__status svg {
+  width: 14px;
+  height: 14px;
+}
+
+.settings-sim__controls {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.settings-sim__controls .input {
+  width: auto;
+}
+
 .file-button {
   position: relative;
   cursor: pointer;

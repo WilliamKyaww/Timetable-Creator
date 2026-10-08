@@ -4,7 +4,7 @@
 
 import { getState } from '../core/store.js';
 import {
-  WEEKDAY_KEYS, addDays, diffInDays, nowMinutes, startOfWeek, timeToMinutes, todayISO, weekdayIndex,
+  WEEKDAY_KEYS, addDays, diffInDays, now, nowMinutes, startOfWeek, timeToMinutes, todayISO, weekdayIndex,
 } from '../lib/dates.js';
 import { teachingWeek } from '../lib/weeks.js';
 
@@ -75,9 +75,9 @@ export function expandOccurrences(events, from, to, terms = getState().terms) {
 }
 
 /** Occurrences that have not yet finished, starting from now, within `days` days. */
-export function upcomingOccurrences(events, { days = 7, now = new Date() } = {}) {
+export function upcomingOccurrences(events, { days = 7, now: at = now() } = {}) {
   const today = todayISO();
-  const minute = nowMinutes(now);
+  const minute = nowMinutes(at);
   return expandOccurrences(events, today, addDays(today, days))
     .filter((occ) => occ.date > today || occ.endMin > minute);
 }

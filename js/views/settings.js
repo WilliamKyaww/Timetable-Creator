@@ -15,7 +15,8 @@ import { loadSampleData } from '../models/sample-data.js';
 import { clearAllData, exportBackup, updateSettings } from '../models/settings.js';
 import { openImportDialog } from '../components/import-dialog.js';
 import {
-  handleProfileClick, handleTermChange, handleTermClick, renderProfilesSection, renderTermsSection,
+  handleDeveloperClick, handleProfileClick, handleTermChange, handleTermClick,
+  renderDeveloperSection, renderProfilesSection, renderTermsSection,
 } from './settings-sections.js';
 import { options } from '../ui/forms.js';
 import { icon } from '../ui/icons.js';
@@ -92,12 +93,14 @@ function render() {
   const usage = storageUsageBytes();
 
   renderPreservingFocus(el, html`
-    <header class="view-header">
-      <div>
-        <h1 class="view-header__title" tabindex="-1">Settings</h1>
-        <p class="view-header__subtitle">Changes are saved automatically.</p>
-      </div>
-    </header>
+    <div class="view-sticky">
+      <header class="view-header">
+        <div>
+          <h1 class="view-header__title" tabindex="-1">Settings</h1>
+          <p class="view-header__subtitle">Changes are saved automatically.</p>
+        </div>
+      </header>
+    </div>
 
     <div class="settings-layout">
       <section class="card settings-section" aria-labelledby="set-appearance">
@@ -178,7 +181,7 @@ function render() {
         <div class="card__body">
           <p class="settings-data__summary">
             ${pluralise(events.length, 'event')}, ${pluralise(tasks.length, 'task')}, ${pluralise(modules.length, 'module')} and ${pluralise(notes.length, 'note')}
-            · ${(usage / 1024).toFixed(1)} KB stored in this browser.
+            · ${(usage / 1024).toFixed(1)} KB stored on this computer.
           </p>
           ${!isPersistent && html`<p class="form-error-summary">Browser storage is unavailable, so changes will be lost when you close this tab. Export a backup to keep your data.</p>`}
           ${settingRow('Export backup', 'Download everything as a JSON file.', html`
@@ -198,12 +201,14 @@ function render() {
       <section class="card settings-section" aria-labelledby="set-about">
         <div class="card__header"><h2 class="card__title" id="set-about">${icon('info')}About</h2></div>
         <div class="card__body">
-          <p class="muted-text">Termwise stores your data locally in this browser — nothing is sent anywhere. Export regularly if you rely on it.</p>
+          <p class="muted-text">Termwise stores your data on this computer — nothing is sent anywhere. Export regularly if you rely on it.</p>
           <div class="settings-about__actions">
             <button type="button" class="btn btn--ghost btn--sm" data-action="shortcuts">${icon('keyboard')}Keyboard shortcuts</button>
           </div>
         </div>
       </section>
+
+      ${renderDeveloperSection()}
     </div>
   `.toString());
 }
@@ -322,7 +327,7 @@ export default {
     });
 
     el.addEventListener('click', async (event) => {
-      if (handleProfileClick(event) || await handleTermClick(event)) return;
+      if (handleProfileClick(event) || handleDeveloperClick(event) || await handleTermClick(event)) return;
       const del = event.target.closest('[data-type-delete]');
       if (del) {
         removeType(del.dataset.typeDelete);

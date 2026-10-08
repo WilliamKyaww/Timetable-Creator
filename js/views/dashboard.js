@@ -4,7 +4,7 @@ import { fmtMinutes, fmtTimeRange } from '../core/format.js';
 import { navigate } from '../core/router.js';
 import { getState } from '../core/store.js';
 import {
-  addDays, formatDate, formatDuration, nowMinutes, relativeDayLabel, todayISO, weekDates,
+  addDays, formatDate, formatDuration, now, nowMinutes, relativeDayLabel, todayISO, weekDates,
 } from '../lib/dates.js';
 import { renderPreservingFocus } from '../lib/dom.js';
 import { html } from '../lib/html.js';
@@ -51,6 +51,38 @@ function inMinutes(minutes) {
   return `in ${formatDuration(minutes)}`;
 }
 
+/** Tasks still to do today: due or planned for today and not done (overdue ones are counted separately). */
+function openTasksToday(today) {
+  return getState().tasks.filter((task) => !isDone(task) && (task.dueDate === today || task.plannedDate === today));
+}
+
+/** "You have 2 classes and no tasks remaining today", counting classes that haven't started yet. */
+function remainingSummary(classes, tasks, overdue) {
+  const count = (n, singular, plural) => (n ? pluralise(n, singular, plural) : `no ${plural}`);
+  const items = classes || tasks
+    ? `${count(classes, 'class', 'classes')} and ${count(tasks, 'task', 'tasks')}`
+    : 'no classes or tasks';
+  return html`You have ${items} remaining today${overdue ? html`, plus <a href="#/tasks" class="text-danger">${pluralise(overdue, 'overdue task')}</a>` : ''}.`;
+}
+
+/** "Cloud Computing lecture": the module (or event title) and the class type. */
+function describeClass(event) {
+  const module = event.moduleId && getState().modules.find((item) => item.id === event.moduleId);
+  const name = module?.name || event.title;
+  const typeName = getEventType(event.typeId).name;
+  // Keep acronyms ("ABS Lab") as they are; otherwise "Lecture" reads as "lecture".
+  const type = /[A-Z]{2}/.test(typeName) ? typeName : typeName.toLowerCase();
+  return name.toLowerCase().includes(type.toLowerCase()) ? name : `${name} ${type}`;
+}
+
+/** The first class today that hasn't started yet. Later days are never considered. */
+function nextClassLine(next) {
+  if (!next) return '';
+  return html`
+    <p class="dash-hero__next">Your next class is <strong>${describeClass(next.event)}</strong>${next.event.location && ` at ${next.event.location}`}
+      at <strong class="tabular">${fmtMinutes(next.startMin)}</strong>.</p>`;
+}
+
 // Cards -------------------------------------------------------------------------
 
 function renderWelcome() {
@@ -60,7 +92,7 @@ function renderWelcome() {
         <span class="empty__icon">${icon('sparkles')}</span>
         <div>
           <h2>Welcome to Termwise</h2>
-          <p>Set up your term in three steps. Everything is stored privately in this browser.</p>
+          <p>Set up your term in three steps. Everything is stored privately on this computer.</p>
         </div>
       </div>
       <ol class="dash-welcome__steps">
@@ -72,8 +104,8 @@ function renderWelcome() {
     </section>`;
 }
 
-function renderNextUp(todayOccs, upcoming, now) {
-  const minute = nowMinutes(now);
+function renderNextUp(todayOccs, upcoming, at) {
+  const minute = nowMinutes(at);
   const today = todayISO();
   const current = todayOccs.find((occ) => isUniversity(occ) && occ.startMin <= minute && occ.endMin > minute);
   const next = upcoming.find((occ) => isUniversity(occ) && (occ.date > today || occ.startMin > minute));
@@ -111,8 +143,8 @@ function renderNextUp(todayOccs, upcoming, now) {
     </section>`;
 }
 
-function renderToday(todayOccs, now) {
-  const minute = nowMinutes(now);
+function renderToday(todayOccs, at) {
+  const minute = nowMinutes(at);
   return html`
     <section class="card dash-today" aria-labelledby="dash-today-title">
       <div class="card__header">
@@ -316,39 +348,38 @@ function renderWeekOverview(days) {
 function render() {
   if (!el) return;
   const state = getState();
-  const now = new Date();
+  const at = now();
   const today = todayISO();
+  const minute = nowMinutes(at);
   const days = weekDates(today, state.settings.weekStartsOn);
   const todayOccs = expandOccurrences(state.events, today, today);
-  const upcoming = upcomingOccurrences(state.events, { days: 7, now });
-  const classesToday = todayOccs.filter(isUniversity).length;
-  const tasksToday = state.tasks.filter((task) => !isDone(task) && (task.dueDate === today || task.plannedDate === today)).length;
+  const upcoming = upcomingOccurrences(state.events, { days: 7, now: at });
+  // Remaining means not started yet; a class in progress shows as "Now" in the cards below.
+  const classesLeft = todayOccs.filter((occ) => isUniversity(occ) && occ.startMin > minute);
   const overdue = state.tasks.filter((task) => !isDone(task) && task.dueDate && task.dueDate < today).length;
   const isEmpty = !state.events.length && !state.tasks.length && !state.modules.length;
 
-  const summary = [
-    classesToday ? pluralise(classesToday, 'class', 'classes') : 'no classes',
-    tasksToday ? pluralise(tasksToday, 'task') : 'no tasks',
-  ].join(' and ');
-
   renderPreservingFocus(el, html`
-    <header class="dash-hero">
-      <div>
-        <p class="dash-hero__date">${formatDate(today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-        <h1 class="dash-hero__title" tabindex="-1">${greeting(now)}</h1>
-        <p class="dash-hero__summary">You have ${summary} today${overdue ? html`, and <a href="#/tasks" class="text-danger">${overdue} overdue</a>` : ''}.</p>
-      </div>
-      <div class="dash-clock" aria-label="Current time">
-        <span class="dash-clock__time tabular">${fmtMinutes(nowMinutes(now))}</span>
-        <span class="dash-clock__day">${formatDate(today, { weekday: 'long' })}</span>
-      </div>
-    </header>
+    <div class="view-sticky">
+      <header class="dash-hero">
+        <div>
+          <p class="dash-hero__date">${formatDate(today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          <h1 class="dash-hero__title" tabindex="-1">${greeting(at)}</h1>
+          <p class="dash-hero__summary">${remainingSummary(classesLeft.length, openTasksToday(today).length, overdue)}</p>
+          ${nextClassLine(classesLeft[0])}
+        </div>
+        <div class="dash-clock" aria-label="Current time">
+          <span class="dash-clock__time tabular">${fmtMinutes(minute)}</span>
+          <span class="dash-clock__day">${formatDate(today, { weekday: 'long' })}</span>
+        </div>
+      </header>
+    </div>
 
     ${isEmpty && renderWelcome()}
 
     <div class="dash-grid">
-      ${renderNextUp(todayOccs, upcoming, now)}
-      ${renderToday(todayOccs, now)}
+      ${renderNextUp(todayOccs, upcoming, at)}
+      ${renderToday(todayOccs, at)}
       ${renderTodayTasks(today)}
       ${renderUpcoming(today)}
       ${renderProgress(days)}

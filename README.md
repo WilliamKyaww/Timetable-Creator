@@ -9,7 +9,9 @@ Termwise gives you one connected system for a university term. For example, you 
 ## Features
 
 **Dashboard**
-- Today's date and a live clock, plus a summary of today's classes and tasks
+- Today's date and a live clock, and what's left today: e.g. "You have 2 classes and 3 tasks remaining today, plus 1 overdue task." Classes count until they start, and tasks until they're done.
+- Your next class today, e.g. "Your next class is Cloud Computing lecture at WAVB01 (Wavy Top) at 10:00." It only looks at today, and moves on once a class has started.
+- The greeting, summary and next class stay at the top while you scroll
 - The next class, with a countdown and location, and a "Now" indicator during a class
 - Today's schedule, today's tasks with quick add, and overdue work
 - Upcoming deadlines, classes and tasks (tabbed)
@@ -98,6 +100,7 @@ Termwise gives you one connected system for a university term. For example, you 
 - Light, dark and system themes; 12 or 24-hour clock; configurable hours, time interval and first day of the week
 - JSON export and import with validation, and a clear-all-data option that asks you to type a confirmation
 - Toast notifications with undo, confirmation dialogs, empty states and form validation
+- Page headers stay at the top while you scroll. Timetable, Calendar, Tasks and Notes fill the window and scroll inside it.
 - Responsive layouts for desktop, tablet and phone, keyboard shortcuts and accessible dialogs
 
 | | |
@@ -133,6 +136,13 @@ npm start       # opens the app straight from the source files
 ```
 
 Press <kbd>Ctrl</kbd>+<kbd>R</kbd> (or <kbd>F5</kbd>) to reload after editing HTML, CSS or JS. Restart `npm start` after editing `electron/main.js`. <kbd>F12</kbd> opens the developer tools.
+
+To try time-based features on another day or time, such as the dashboard's next class or the current teaching week, use **Settings → Developer → Simulate date & time**.
+- The whole app's clock moves to that moment and keeps running from there.
+- A yellow "Simulated" badge stays in the top bar while it's on. Click its × to go back to real time.
+- Reloading keeps the simulation; restarting Termwise ends it.
+- Your data isn't changed: new records still get real timestamps.
+- It lives in `js/core/clock.js`, which explains how to remove it.
 
 Only one Termwise window runs at a time, so two copies can't overwrite each other's data. Opening it again brings the existing window to the front. `npm start` and the installed app share the same data.
 
@@ -209,6 +219,7 @@ js/
     storage.js             The only module that touches localStorage
     store.js               Immutable state container with subscriptions and batched saving
     router.js              Hash router (#/tasks, #/modules/<id>) and view lifecycle
+    clock.js               Simulated date and time for testing (Settings → Developer)
     format.js              Time formatting that follows the user's settings
     ui-prefs.js            View preferences for each device (filters, calendar mode)
   models/                  Domain logic, one file per record type
@@ -239,6 +250,11 @@ js/
 - **Views never write to storage.** They call model functions (`createTask`, `moveEvent`, `deleteModule`…). The model functions apply business rules and commit a new, immutable state to the store.
 - **Every record goes through a normaliser** in `schema.js`, whether it comes from a form, from localStorage or from an imported backup. This keeps data valid and dangling references repaired, and makes schema migrations a single-file change.
 - **Recurring events are stored once and expanded on demand** (`models/occurrences.js`). New recurrence rules only need to be added to `occursOn`.
+- **"Now" comes from one place:** `now()` and `todayISO()` in `lib/dates.js`. Anything that depends on the current date or time uses them rather than `new Date()`, so the simulated clock applies everywhere.
+- **Page headers:**
+  - On any page that scrolls the panel, the header goes inside `<div class="view-sticky">` so it stays at the top. A divider appears when content scrolls under it.
+  - `ui/shell.js` keeps focused and scrolled-to content clear of the header.
+  - Pages that fill the panel (`.view--fill`) scroll inside it and don't need the wrapper.
 - **Rendering** uses the `html` tagged template, which escapes every value unless it is explicitly marked safe, so user content cannot inject markup. Views re-render from state when it changes, while keeping focus, cursor position and scroll position.
 
 ## Data model
