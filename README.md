@@ -23,6 +23,7 @@ Temporal gives you one connected system for a university term. For example, you 
 - Overlapping events sit side by side
 - Click an empty slot to add a class there. Drag an event to move it, or drag its bottom edge to change its length (mouse). Every change can be undone.
 - Details view with **Edit**, **Duplicate** and **Delete**. For a weekly class you can skip a single week or delete every week.
+- **Add to Calendar** in the create/edit form chooses whether an event also appears on the Calendar page. The choice is saved with the event and applies to every occurrence. Classes, study and wellbeing default to off; other categories default to on.
 - **Apply to similar sessions:** if an event shares its name and type with other events (e.g. four "Gym" sessions across the week), the edit form offers an "Apply to all N sessions" switch (off by default). A new duration goes to every session, a moved start time shifts them all by the same amount, and changed details (location, module, colour, notes…) are copied. Each session keeps its own day. After dragging or resizing one of them, the toast offers **Apply to all** too. Either way it's one step to undo.
 - Weekly or one-off events. Weekly classes can follow **university teaching weeks** such as "Weeks 1-6, 8-11, 13", worked out from your term dates. Breaks like the Christmas vacation aren't counted, and the toolbar shows e.g. "Semester 1 · Week 5".
 - Every module has its own colour, starting from a set of well-separated defaults. You can recolour a module by clicking its chip in the module legend above the grid, from the module's page, or in the module form. Each change can be undone.
@@ -47,9 +48,11 @@ Temporal gives you one connected system for a university term. For example, you 
 
 **Calendar**
 - Month, week and day views, with Previous, Today and Next navigation
-- Shows personal events, tasks with due dates and assignment deadlines, each styled differently
-- Classes, study and wellbeing sessions stay on the timetable and aren't shown here, so the calendar isn't crowded by things that happen every week
-- Filters for the remaining categories (extracurricular, social, life admin, other), plus tasks, deadlines, module and event type
+- Shows included timetable events, tasks with due dates and assignment deadlines, each styled differently
+- Classes, study and wellbeing sessions appear when you tick **Add to Calendar** on their event form. Existing events keep their previous category defaults.
+- Dated assignments appear by default. Untick **Add to Calendar** in task details to exclude one; the choice survives edits, reloads and changes between Task and Assignment. Ordinary tasks have the same control.
+- Due times appear alongside task titles. Completed assignments keep their calendar deadline. Assignments without a due date stay in Tasks without creating a deadline.
+- Filters for all event categories, plus tasks, deadlines, module and event type. These filters still apply to included records.
 - Personal events (dentist, birthdays, travel…) and deadlines are easy to spot across the month
 
 **Weekly planner**
@@ -68,6 +71,7 @@ Temporal gives you one connected system for a university term. For example, you 
 - Quick **edit** and **delete** buttons in the corner of every card. Deleting asks for confirmation and can be undone.
 - Title, description, status, priority (Low, Medium, High, Urgent), due date and time, planned date, module, project, tags, subtasks with progress, notes, and created/completed dates
 - Tasks can be marked as **assignments** so deadlines stand out everywhere
+- **Add to Calendar**, below the due date, defaults to on for tasks and assignments. Changing an assignment back to a task changes its calendar style and filter source; it keeps the same record and saved visibility preference.
 - Quick add in each column, a menu on each card, completion with undo
 - Filters for text, status, module, priority, due date and type
 
@@ -154,6 +158,16 @@ To try time-based features on another day or time, such as the dashboard's next 
 - It lives in `js/core/clock.js`, which explains how to remove it.
 
 Only one Temporal window runs at a time, so two copies can't overwrite each other's data. Opening it again brings the existing window to the front. `npm start` and the installed app share the same data.
+
+**Validation while developing:**
+
+```bash
+npm run check    # syntax-check app, Electron shell and test scripts
+npm test         # model, persistence, migration and calendar regression tests
+npm run test:ui  # hidden Electron UI flows with a disposable data profile
+```
+
+The UI suite uses synthetic records, reloads the actual app and saves review captures under the ignored `dist/calendar-review/` folder. It does not open or modify your saved Temporal profile. Check keyboard focus and screen-reader interaction manually in a visible app window. There is no configured linter or TypeScript compiler.
 
 **First run:** the dashboard walks you through adding modules, classes and deadlines. If you just want to explore, choose **Load sample data** on the dashboard or in **Settings → Data**. It creates a demo term based on today's date.
 
@@ -273,7 +287,7 @@ All data lives in one document. Each profile has its own **workspace**, and sett
 
 ```js
 {
-  version: 4,
+  version: 5,
   activeProfileId: 'profile_me',
   profiles: [{ id: 'profile_me', name: 'Me', colour: '#5b6cf0' }],
   workspaces: {
@@ -301,6 +315,7 @@ Older data is migrated automatically:
 - Version 1 data becomes a profile called "Me".
 - Version 2 data has its event types regrouped into the new categories.
 - Version 3 data gets one board, *My tasks* (id `board_main`), holding all existing tasks in the same columns. The fixed id means importing an old backup twice still adds its tasks only once.
+- Version 4 data gains `includeInCalendar: null` on events and tasks. Normalisation also handles old standalone workspaces and imports. Existing IDs, dates, recurrence and other data are retained.
 
 An event (weekly or one-off):
 
@@ -308,6 +323,7 @@ An event (weekly or one-off):
 {
   id: 'evt_…', title: 'Algorithm Analysis Lecture',
   typeId: 'lecture', moduleId: 'mod_…',  // the type's group gives the category
+  includeInCalendar: null,           // null = category default; true/false = explicit choice
   day: 'monday',                     // weekday used for weekly events
   date: null,                        // ISO date used for one-off events
   startTime: '09:15', endTime: '10:45',
@@ -328,6 +344,7 @@ A task:
 {
   id: 'task_…', title: 'Cloud Computing Coursework', description: '',
   kind: 'assignment',                // or 'task'
+  includeInCalendar: null,           // null = included by default; false = explicit opt-out
   boardId: 'board_main',
   status: 'doing',                   // todo | doing | waiting | done: the column on its board
   priority: 'high',                  // low | medium | high | urgent
@@ -351,6 +368,8 @@ Modules have `{ id, name, code, lecturer, colour, description, teaching }`.
 
 Study progress stores one stage per session: `attended`, `reviewed`, `revised`, `tested`, `confident`, or `skipped` for a session that didn't run. Sessions with no progress aren't stored. Notes have `{ id, title, content, tags, moduleId, taskId, eventId, project, pinned, createdAt, updatedAt }`. Dates are stored as local `YYYY-MM-DD` strings and times as `HH:MM`, so they never shift between time zones.
 
+Calendar inclusion is resolved by `eventIncludedInCalendar()` and `taskIncludedInCalendar()` in the existing models. `js/models/calendar.js` collects original event occurrences and task records for all three Calendar views; it never creates a second calendar collection. The forms preserve `null` until the checkbox is changed, so an unrelated edit does not freeze a default or erase an explicit opt-out. Changing a task's kind keeps its preference: dated ordinary tasks already appeared on Calendar before this feature.
+
 ## Persistence, backup and restore
 
 - Data is saved to **localStorage** under `termwise:data` straight after every change. The keys keep the app's old name on purpose (see [Name](#name)). Several changes made at once are written together. Reloading or restarting the app keeps everything.
@@ -361,7 +380,7 @@ Study progress stores one stage per session: `attended`, `reviewed`, `revised`, 
 **Export:** *Settings → Data → Export* saves every profile as `temporal-backup-YYYY-MM-DD.json`, and asks where to save it. *Settings → Profiles → Export* (download icon) saves a single profile, for example to share with a friend.
 
 ```json
-{ "app": "termwise", "version": 4, "exportedAt": "…", "data": { "profiles": [], "workspaces": {}, "settings": {} } }
+{ "app": "termwise", "version": 5, "exportedAt": "…", "data": { "profiles": [], "workspaces": {}, "settings": {} } }
 ```
 
 **Import:** *Settings → Data → Import* checks the file before touching anything. It rejects files that aren't JSON, aren't Temporal (or Termwise) backups or come from a newer version. It then shows what the file contains and lets you choose:
@@ -401,6 +420,8 @@ Accessibility work includes:
 Drag-and-drop always has a keyboard or menu alternative.
 
 ## Roadmap
+
+See [the development backlog](docs/backlog.md) for completed work and remaining validation, and [the 12 October 2026 journal](docs/journal/2026-10-12.md) for the calendar-inclusion implementation and Claude handover.
 
 The architecture leaves room for the following. None of these are implemented yet:
 

@@ -9,7 +9,7 @@ import {
 import { html } from '../lib/html.js';
 import { formatWeekList, parseWeekList, termForDate } from '../lib/weeks.js';
 import {
-  createEvent, similarEvents, updateEvent, updateEventWithSimilar, WEEKDAY_OPTIONS,
+  createEvent, eventIncludedInCalendar, similarEvents, updateEvent, updateEventWithSimilar, WEEKDAY_OPTIONS,
 } from '../models/events.js';
 import { createEventType, getEventTypes, groupedEventTypes } from '../models/event-types.js';
 import { getModules, moduleLabel } from '../models/modules.js';
@@ -58,6 +58,7 @@ function buildDefaults(defaults, settings) {
     lecturer: '',
     notes: '',
     colour: null,
+    includeInCalendar: typeof defaults.includeInCalendar === 'boolean' ? defaults.includeInCalendar : null,
   };
 }
 
@@ -125,6 +126,15 @@ function renderBody(source, isRecurring, settings) {
           <label class="field__label" for="ef-module">Module <span class="optional">(optional)</span></label>
           <select class="select" id="ef-module" name="moduleId">${moduleOptions(source.moduleId)}</select>
         </div>
+      </div>
+
+      <div class="field">
+        <label class="check-label" for="ef-calendar">
+          <input type="checkbox" class="checkbox" id="ef-calendar" name="includeInCalendar"
+            ${eventIncludedInCalendar(source) ? 'checked' : ''} aria-describedby="ef-calendar-hint">
+          <span>Add to Calendar</span>
+        </label>
+        <p class="field__hint" id="ef-calendar-hint">Show each occurrence on the Calendar page.</p>
       </div>
 
       <div class="form-section">
@@ -258,6 +268,7 @@ export function openEventForm({ event = null, defaults = {}, onSaved } = {}) {
   const { form } = modal;
   const dirty = trackDirty(form);
   const field = (name) => form.elements.namedItem(name);
+  let calendarPreference = source.includeInCalendar ?? null;
   let previousTypeId = source.typeId;
   let previousModuleId = source.moduleId || '';
   let durationMinutes = timeToMinutes(source.endTime) - timeToMinutes(source.startTime);
@@ -268,6 +279,9 @@ export function openEventForm({ event = null, defaults = {}, onSaved } = {}) {
   const syncVisibility = () => {
     const repeat = readRadio(form, 'repeat');
     const group = typeGroup(field('typeId').value);
+    if (calendarPreference === null) {
+      field('includeInCalendar').checked = eventIncludedInCalendar({ typeId: field('typeId').value });
+    }
     form.querySelectorAll('[data-when]').forEach((el) => { el.hidden = el.dataset.when !== repeat; });
     // Only classes have lecturers.
     form.querySelector('[data-class-only]').hidden = group !== CLASS_GROUP;
@@ -323,6 +337,7 @@ export function openEventForm({ event = null, defaults = {}, onSaved } = {}) {
 
   form.addEventListener('change', (e) => {
     const { name } = e.target;
+    if (name === 'includeInCalendar') calendarPreference = e.target.checked;
     if (name === 'repeat') {
       const repeat = readRadio(form, 'repeat');
       // Keep day and date in sync so switching modes does not lose the choice.
@@ -411,6 +426,7 @@ export function openEventForm({ event = null, defaults = {}, onSaved } = {}) {
     const payload = {
       title: value('title'),
       typeId,
+      includeInCalendar: calendarPreference,
       moduleId: moduleId || null,
       startTime: value('startTime'),
       endTime: value('endTime'),

@@ -33,6 +33,11 @@ export function isDone(task) {
   return task.status === 'done';
 }
 
+/** Assignments and ordinary tasks default to inclusion; an opt-out survives kind changes. */
+export function taskIncludedInCalendar(task) {
+  return task.includeInCalendar ?? true;
+}
+
 export function isOverdue(task, today = todayISO()) {
   return !isDone(task) && Boolean(task.dueDate) && task.dueDate < today;
 }

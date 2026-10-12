@@ -9,7 +9,10 @@
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win"
+    "dist": "electron-builder --win",
+    "test": "node --test",
+    "test:ui": "electron tests/calendar-ui.cjs",
+    "check": "node scripts/check-syntax.js"
   },
   "engines": {
     "node": ">=22.12"

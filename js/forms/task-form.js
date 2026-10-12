@@ -12,7 +12,7 @@ import {
 import { getModules, moduleLabel } from '../models/modules.js';
 import { createNote, noteExcerpt, notesLinkedTo } from '../models/notes.js';
 import {
-  allProjects, allTags, createTask, deleteTask, newSubtask, subtaskProgress, updateTask,
+  allProjects, allTags, createTask, deleteTask, newSubtask, subtaskProgress, taskIncludedInCalendar, updateTask,
 } from '../models/tasks.js';
 import {
   applyErrors, mountTagInput, options, readRadio, submitOnModEnter, trackDirty,
@@ -124,6 +124,14 @@ function renderBody(task, { isEdit, readOnly }) {
           <p class="field__error" data-error-for="dueTime"></p>
         </div>
         <div class="field">
+          <label class="check-label" for="tf-calendar">
+            <input type="checkbox" class="checkbox" id="tf-calendar" name="includeInCalendar"
+              ${taskIncludedInCalendar(task) ? 'checked' : ''} aria-describedby="tf-calendar-hint">
+            <span>Add to Calendar</span>
+          </label>
+          <p class="field__hint" id="tf-calendar-hint" data-calendar-hint></p>
+        </div>
+        <div class="field">
           <label class="field__label" for="tf-planned">Planned for <span class="optional">(planner)</span></label>
           <input class="input" type="date" id="tf-planned" name="plannedDate" value="${task.plannedDate || ''}">
         </div>
@@ -168,6 +176,7 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
     title: defaults.title || '',
     description: '',
     kind: defaults.kind || 'task',
+    includeInCalendar: typeof defaults.includeInCalendar === 'boolean' ? defaults.includeInCalendar : null,
     boardId: getBoard(defaults.boardId) && !isBoardArchived(defaults.boardId) ? defaults.boardId : defaultBoardId(),
     status: defaults.status || 'todo',
     priority: defaults.priority || getState().settings.defaultPriority,
@@ -205,6 +214,13 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
   const { form } = modal;
   const dirty = trackDirty(form);
   const field = (name) => form.elements.namedItem(name);
+  let calendarPreference = source.includeInCalendar ?? null;
+  const refreshCalendarHint = () => {
+    form.querySelector('[data-calendar-hint]').textContent = field('dueDate').value
+      ? 'Uses the due date and time.'
+      : 'Add a due date to show this on Calendar.';
+  };
+  form.addEventListener('input', refreshCalendarHint);
   const tagInput = mountTagInput(form.querySelector('[data-tag-mount]'), {
     tags: source.tags,
     suggestions: allTags(),
@@ -247,6 +263,8 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
   });
 
   form.addEventListener('change', (event) => {
+    if (event.target.name === 'includeInCalendar') calendarPreference = event.target.checked;
+    refreshCalendarHint();
     // Each board names its columns, so the status choices follow the board.
     if (event.target.name === 'boardId') {
       const status = field('status');
@@ -308,6 +326,7 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
       title: value('title'),
       description: field('description').value,
       kind: readRadio(form, 'kind') || 'task',
+      includeInCalendar: calendarPreference,
       boardId: value('boardId') || source.boardId,
       status: value('status'),
       priority: value('priority'),
@@ -328,5 +347,6 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
   });
 
   renderSubtasks();
+  refreshCalendarHint();
   return modal;
 }

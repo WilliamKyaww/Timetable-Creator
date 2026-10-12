@@ -1,9 +1,7 @@
-// Calendar with month, week and day views. Shows personal events, tasks with
-// due dates and assignment deadlines together. Classes, study and wellbeing
-// sessions are left out: they repeat every week and already fill the timetable.
+// Calendar with month, week and day views. Projects opted-in timetable events,
+// dated tasks and assignment deadlines directly from their original records.
 
 import { fmtMinutes, fmtTime, fmtTimeRange } from '../core/format.js';
-import { CLASS_GROUP, EVENT_TYPE_GROUPS } from '../core/schema.js';
 import { getState } from '../core/store.js';
 import { getPref, setPref } from '../core/ui-prefs.js';
 import {
@@ -22,9 +20,11 @@ import {
 } from '../components/time-grid.js';
 import { openEventForm } from '../forms/event-form.js';
 import { openTaskForm } from '../forms/task-form.js';
-import { eventColour, eventGroup, groupsInUse } from '../models/events.js';
+import { eventColour, groupsInUse } from '../models/events.js';
+import {
+  CALENDAR_SOURCES, CALENDAR_TASK_SOURCES, calendarTaskMatches, collectCalendarItems,
+} from '../models/calendar.js';
 import { getModule, getModules, moduleLabel } from '../models/modules.js';
-import { expandOccurrences } from '../models/occurrences.js';
 import { getDayNote } from '../models/planner.js';
 import { compareByUrgency, isDone, tasksOnActiveBoards } from '../models/tasks.js';
 import { options } from '../ui/forms.js';
@@ -35,19 +35,6 @@ const MODES = [
   { id: 'week', label: 'Week' },
   { id: 'day', label: 'Day' },
 ];
-// Categories that belong on the timetable and never appear on the calendar.
-const TIMETABLE_GROUPS = new Set([CLASS_GROUP, 'study', 'wellbeing']);
-const isTimetableGroup = (id) => TIMETABLE_GROUPS.has(id);
-// The other event categories, plus tasks and deadlines, can each be shown or hidden.
-const TASK_SOURCES = [
-  { id: 'tasks', label: 'Tasks', icon: 'check-circle', hint: 'Tasks with a due date' },
-  { id: 'deadlines', label: 'Deadlines', icon: 'flag', hint: 'Assignment deadlines' },
-];
-const ALL_SOURCES = [
-  ...EVENT_TYPE_GROUPS.map((group) => group.id).filter((id) => !isTimetableGroup(id)),
-  ...TASK_SOURCES.map((source) => source.id),
-];
-
 const DEFAULT_MONTH_CAPACITY = 3;
 const COMPACT_QUERY = window.matchMedia('(max-width: 640px)');
 
@@ -60,39 +47,23 @@ let cursor = todayISO();
 let renderedDay = null;
 let mode = getPref('calendar.mode', 'month');
 const filters = {
-  sources: new Set(getPref('calendar.show', ALL_SOURCES).filter((id) => ALL_SOURCES.includes(id))),
+  // Carry over the previous filters, enabling newly available categories once.
+  // A separate key keeps an explicit filter opt-out intact after later reloads.
+  sources: new Set(getPref('calendar.sources', [
+    ...getPref('calendar.show', CALENDAR_SOURCES), 'class', 'study', 'wellbeing',
+  ]).filter((id) => CALENDAR_SOURCES.includes(id))),
   moduleId: getPref('calendar.moduleId', ''),
   typeId: getPref('calendar.typeId', ''),
 };
 
 function saveFilters() {
-  setPref('calendar.show', [...filters.sources]);
+  setPref('calendar.sources', [...filters.sources]);
   setPref('calendar.moduleId', filters.moduleId);
   setPref('calendar.typeId', filters.typeId);
 }
 
-function eventMatches(event) {
-  // Timetable categories are never in `sources`, so their events never show.
-  if (!filters.sources.has(eventGroup(event))) return false;
-  if (filters.moduleId && event.moduleId !== filters.moduleId) return false;
-  if (filters.typeId && event.typeId !== filters.typeId) return false;
-  return true;
-}
-
-function taskMatches(task) {
-  if (!task.dueDate) return false;
-  const source = task.kind === 'assignment' ? 'deadlines' : 'tasks';
-  if (!filters.sources.has(source)) return false;
-  if (filters.moduleId && task.moduleId !== filters.moduleId) return false;
-  // Event-type filtering applies to events only; hide tasks so the view focuses on that type.
-  return !filters.typeId;
-}
-
 function collect(from, to) {
-  const state = getState();
-  const occurrences = expandOccurrences(state.events.filter(eventMatches), from, to);
-  const tasks = tasksOnActiveBoards(state).filter((task) => taskMatches(task) && task.dueDate >= from && task.dueDate <= to);
-  return { occurrences, tasksByDate: groupBy(tasks.sort(compareByUrgency), (task) => task.dueDate) };
+  return collectCalendarItems(from, to, filters);
 }
 
 function taskColour(task) {
@@ -102,11 +73,12 @@ function taskColour(task) {
 function taskChip(task, className) {
   const done = isDone(task);
   const kindIcon = task.kind === 'assignment' ? 'flag' : done ? 'check-circle' : 'circle';
-  const label = `${task.kind === 'assignment' ? 'Deadline' : 'Task'}: ${task.title}${done ? ' (done)' : ''}`;
+  const time = task.dueTime ? fmtTime(task.dueTime) : '';
+  const label = `${task.kind === 'assignment' ? 'Deadline' : 'Task'}: ${task.title}${time ? `, due ${time}` : ''}${done ? ' (done)' : ''}`;
   return html`
     <button type="button" class="${className} ${className}--task ${done ? 'is-done' : ''} ${task.kind === 'assignment' ? `${className}--deadline` : ''}"
-      style="--ev: ${taskColour(task)}" data-open-task="${task.id}" aria-label="${label}">
-      ${icon(kindIcon)}<span>${task.title}</span>
+      style="--ev: ${taskColour(task)}" data-open-task="${task.id}" aria-label="${label}" title="${label}">
+      ${icon(kindIcon)}<span>${time ? `${time} · ` : ''}${task.title}</span>
     </button>`;
 }
 
@@ -175,7 +147,8 @@ function renderDay() {
   const { occurrences, tasksByDate } = collect(cursor, cursor);
   const state = getState();
   const tasks = tasksOnActiveBoards(state)
-    .filter((task) => !isDone(task) && (task.dueDate === cursor || task.plannedDate === cursor))
+    .filter((task) => calendarTaskMatches(task, filters) && !isDone(task)
+      && (task.dueDate === cursor || task.plannedDate === cursor))
     .sort(compareByUrgency);
   const note = getDayNote(cursor);
   return html`
@@ -220,8 +193,7 @@ function render() {
   if (!el) return;
   const state = getState();
   if (filters.moduleId && !state.modules.some((module) => module.id === filters.moduleId)) filters.moduleId = '';
-  // Types in timetable categories have nothing to show here.
-  const calendarTypes = state.eventTypes.filter((type) => !isTimetableGroup(type.group));
+  const calendarTypes = state.eventTypes;
   if (filters.typeId && !calendarTypes.some((type) => type.id === filters.typeId)) filters.typeId = '';
   const usedTypeIds = new Set(state.events.map((event) => event.typeId));
   const types = calendarTypes.filter((type) => usedTypeIds.has(type.id) || type.id === filters.typeId);
@@ -248,7 +220,7 @@ function render() {
 
     <div class="toolbar calendar-filters" aria-label="Calendar filters">
       <div class="chip-row" role="group" aria-label="Show">
-        ${[...groupsInUse(state).filter((group) => !isTimetableGroup(group.id)), ...TASK_SOURCES].map((source) => html`
+        ${[...groupsInUse(state), ...CALENDAR_TASK_SOURCES].map((source) => html`
           <button type="button" class="chip" data-source="${source.id}" aria-pressed="${String(filters.sources.has(source.id))}" title="${source.hint}">${icon(source.icon)}${source.label}</button>`)}
       </div>
       <span class="toolbar__spacer"></span>
@@ -304,7 +276,7 @@ function step(direction) {
 }
 
 function createEventOn(date, startMin) {
-  const defaults = { category: 'personal', repeat: 'none', date, referenceDate: date };
+  const defaults = { category: 'personal', repeat: 'none', date, referenceDate: date, includeInCalendar: true };
   if (startMin !== undefined) defaults.startTime = minutesToTime(startMin);
   openEventForm({ defaults });
 }

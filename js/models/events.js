@@ -21,6 +21,11 @@ export function eventGroup(event, state = getState()) {
   return state.eventTypes.find((type) => type.id === event.typeId)?.group || 'other';
 }
 
+/** Explicit choices override the existing category default, including for classes. */
+export function eventIncludedInCalendar(event, state = getState()) {
+  return event.includeInCalendar ?? ![CLASS_GROUP, 'study', 'wellbeing'].includes(eventGroup(event, state));
+}
+
 export function isClass(event, state = getState()) {
   return eventGroup(event, state) === CLASS_GROUP;
 }
@@ -141,7 +146,7 @@ export function moveEvent(id, { date, startMin, endMin }) {
 // changed details are copied, a moved start time shifts every session by the
 // same amount, and a changed duration is given to every session.
 
-const MIRRORED_FIELDS = ['title', 'typeId', 'moduleId', 'location', 'lecturer', 'notes', 'colour'];
+const MIRRORED_FIELDS = ['title', 'typeId', 'moduleId', 'location', 'lecturer', 'notes', 'colour', 'includeInCalendar'];
 const MIRRORED_RECURRENCE = ['termId', 'weeks', 'startDate', 'endDate'];
 const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const titleKey = (title) => title.trim().toLowerCase();

@@ -5,7 +5,7 @@
 // the rest of the code free from defensive checks and makes schema changes
 // (see `migrate`) a single-file concern.
 //
-// Stored document (version 4):
+// Stored document (version 5):
 //   { version, activeProfileId, profiles: [...], workspaces: { [profileId]: Workspace }, settings }
 // A workspace holds one person's events, tasks, task boards, modules, notes,
 // event types, planner entries, term dates and study progress. Settings are
@@ -16,7 +16,7 @@ import {
 } from '../lib/dates.js';
 import { asString, isPlainObject, parseTags, uid } from '../lib/utils.js';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 // The app's original name. It prefixes the localStorage keys (termwise:data…)
 // and marks backup files, so it stays as it is: changing it would hide saved
 // data and make existing backups unrecognisable.
@@ -189,6 +189,8 @@ const nowStamp = () => new Date().toISOString();
 const oneOf = (value, options, fallback) => (options.includes(value) ? value : fallback);
 const ids = (list) => list.map((item) => item.id);
 const validDateOrNull = (value) => (isValidISODate(value) ? value : null);
+// Null follows the calendar default; booleans are explicit user preferences.
+const calendarPreference = (value) => (typeof value === 'boolean' ? value : null);
 const validColourOrNull = (value) => (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null);
 const stampOrNull = (value) => (typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null);
 const stamp = (value) => stampOrNull(value) || nowStamp();
@@ -285,6 +287,7 @@ export function normaliseEvent(raw) {
     id: asString(raw.id) || uid('evt'),
     title,
     typeId: asString(raw.typeId || raw.type) || 'other',
+    includeInCalendar: calendarPreference(raw.includeInCalendar),
     moduleId: asString(raw.moduleId) || null,
     day,
     date: recurrence.freq === 'none' ? date : null,
@@ -317,6 +320,7 @@ export function normaliseTask(raw) {
     title,
     description: asString(raw.description),
     kind: oneOf(raw.kind, ids(TASK_KINDS), 'task'),
+    includeInCalendar: calendarPreference(raw.includeInCalendar),
     boardId: asString(raw.boardId) || null,
     status,
     priority: oneOf(raw.priority, ids(TASK_PRIORITIES), 'medium'),
@@ -533,6 +537,9 @@ export function migrate(input) {
     && raw.settings.dayStartHour === LEGACY_DEFAULT_HOURS.start && raw.settings.dayEndHour === LEGACY_DEFAULT_HOURS.end) {
     raw.settings = { ...raw.settings, dayStartHour: DEFAULT_SETTINGS.dayStartHour, dayEndHour: DEFAULT_SETTINGS.dayEndHour };
   }
+  // v5 preferences are initialised by normaliseEvent/normaliseTask. This also
+  // handles older imports passed directly to normaliseWorkspace. No records
+  // are copied or re-keyed, and explicit booleans are retained.
   return raw;
 }
 
