@@ -5,7 +5,7 @@
 // the rest of the code free from defensive checks and makes schema changes
 // (see `migrate`) a single-file concern.
 //
-// Stored document (version 5):
+// Stored document (version 6):
 //   { version, activeProfileId, profiles: [...], workspaces: { [profileId]: Workspace }, settings }
 // A workspace holds one person's events, tasks, task boards, modules, notes,
 // event types, planner entries, term dates and study progress. Settings are
@@ -16,7 +16,7 @@ import {
 } from '../lib/dates.js';
 import { asString, isPlainObject, parseTags, uid } from '../lib/utils.js';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 // The app's original name. It prefixes the localStorage keys (termwise:data…)
 // and marks backup files, so it stays as it is: changing it would hide saved
 // data and make existing backups unrecognisable.
@@ -130,6 +130,7 @@ export const DEFAULT_EVENT_TYPES = [
   { id: 'revision', name: 'Revision', colour: '#0891b2', group: 'study' },
   { id: 'coursework', name: 'Coursework', colour: '#64748b', group: 'study' },
   { id: 'meeting', name: 'Meeting', colour: '#64748b', group: 'extracurricular' },
+  { id: 'supervisor', name: 'Supervisor Meeting', colour: '#7c3aed', group: 'extracurricular' },
   { id: 'society', name: 'Society', colour: '#d946ef', group: 'extracurricular' },
   { id: 'startup', name: 'Startup / Project', colour: '#e11d48', group: 'extracurricular' },
   { id: 'social', name: 'Social', colour: '#ec4899', group: 'social' },
@@ -509,6 +510,20 @@ function migrateEventTypes(types) {
   return list.length ? [...regrouped, ...added] : list;
 }
 
+// Built-in types added after v3. Only workspaces older than the version that
+// added a type are topped up, so a built-in type you later delete stays deleted.
+const TYPES_ADDED_IN_V6 = ['supervisor'];
+
+/** Adds the given built-in types, unless a type with that id or name is already there. */
+function addBuiltInEventTypes(types, typeIds) {
+  const list = Array.isArray(types) ? types : [];
+  const taken = new Set(list.flatMap((type) => (isPlainObject(type) ? [type.id, asString(type.name).trim().toLowerCase()] : [])));
+  const added = DEFAULT_EVENT_TYPES
+    .filter((type) => typeIds.includes(type.id) && !taken.has(type.id) && !taken.has(type.name.toLowerCase()))
+    .map((type) => ({ ...type }));
+  return list.length ? [...list, ...added] : list;
+}
+
 /** Runs any schema migrations needed to bring stored data up to SCHEMA_VERSION. */
 export function migrate(input) {
   let raw = { ...input };
@@ -540,6 +555,13 @@ export function migrate(input) {
   // v5 preferences are initialised by normaliseEvent/normaliseTask. This also
   // handles older imports passed directly to normaliseWorkspace. No records
   // are copied or re-keyed, and explicit booleans are retained.
+  // v6: add the Supervisor Meeting event type.
+  if (version < 6) {
+    raw.workspaces = Object.fromEntries(Object.entries(raw.workspaces).map(([id, workspace]) => [
+      id,
+      isPlainObject(workspace) ? { ...workspace, eventTypes: addBuiltInEventTypes(workspace.eventTypes, TYPES_ADDED_IN_V6) } : workspace,
+    ]));
+  }
   return raw;
 }
 

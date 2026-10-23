@@ -30,7 +30,7 @@ Temporal gives you one connected system for a university term. For example, you 
 - Every event type belongs to a **category**:
   - **Classes:** lectures, labs, workshops, tutorials, exams
   - **Study:** study sessions, dissertation, revision, coursework
-  - **Extracurricular:** societies, startups, meetings
+  - **Extracurricular:** societies, startups, meetings, supervisor meetings (e.g. a project supervisor on Microsoft Teams; put the call in Location)
   - **Social**
   - **Wellbeing:** gym, running, reading, meditation, music
   - **Life admin:** errands, appointments, travel
@@ -287,7 +287,7 @@ All data lives in one document. Each profile has its own **workspace**, and sett
 
 ```js
 {
-  version: 5,
+  version: 6,
   activeProfileId: 'profile_me',
   profiles: [{ id: 'profile_me', name: 'Me', colour: '#5b6cf0' }],
   workspaces: {
@@ -316,6 +316,7 @@ Older data is migrated automatically:
 - Version 2 data has its event types regrouped into the new categories.
 - Version 3 data gets one board, *My tasks* (id `board_main`), holding all existing tasks in the same columns. The fixed id means importing an old backup twice still adds its tasks only once.
 - Version 4 data gains `includeInCalendar: null` on events and tasks. Normalisation also handles old standalone workspaces and imports. Existing IDs, dates, recurrence and other data are retained.
+- Version 5 data gains the built-in **Supervisor Meeting** event type (unless a type with that name already exists). Only older data is topped up, so a built-in type you delete later stays deleted.
 
 An event (weekly or one-off):
 
@@ -380,7 +381,7 @@ Calendar inclusion is resolved by `eventIncludedInCalendar()` and `taskIncludedI
 **Export:** *Settings → Data → Export* saves every profile as `temporal-backup-YYYY-MM-DD.json`, and asks where to save it. *Settings → Profiles → Export* (download icon) saves a single profile, for example to share with a friend.
 
 ```json
-{ "app": "termwise", "version": 5, "exportedAt": "…", "data": { "profiles": [], "workspaces": {}, "settings": {} } }
+{ "app": "termwise", "version": 6, "exportedAt": "…", "data": { "profiles": [], "workspaces": {}, "settings": {} } }
 ```
 
 **Import:** *Settings → Data → Import* checks the file before touching anything. It rejects files that aren't JSON, aren't Temporal (or Termwise) backups or come from a newer version. It then shows what the file contains and lets you choose:

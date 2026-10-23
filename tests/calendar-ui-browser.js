@@ -1,4 +1,4 @@
-import { createDefaultState } from '../js/core/schema.js';
+import { createDefaultState, SCHEMA_VERSION } from '../js/core/schema.js';
 import { getData, getState, undo, redo } from '../js/core/store.js';
 import { simulateTime } from '../js/core/clock.js';
 import { navigate } from '../js/core/router.js';
@@ -49,8 +49,8 @@ export function seedLegacy() {
 }
 
 export async function runFlows() {
-  check(getData().version === 5, 'Legacy data was not migrated');
-  check(JSON.parse(localStorage.getItem('termwise:data')).version === 5, 'Migration was not persisted');
+  check(getData().version === SCHEMA_VERSION, 'Legacy data was not migrated');
+  check(JSON.parse(localStorage.getItem('termwise:data')).version === SCHEMA_VERSION, 'Migration was not persisted');
   await go('calendar');
   check(taskChips('legacy').length === 1, 'Existing dated assignment should appear');
   check(!eventBlocks('legacy-class').length, 'Legacy class should remain excluded');

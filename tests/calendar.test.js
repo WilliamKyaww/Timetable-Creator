@@ -43,7 +43,7 @@ test('existing records gain nullable preferences without losing data or IDs', ()
     .map((typeId) => ({ ...eventInput({ typeId }), id: typeId }));
   workspace.tasks = [{ ...assignmentInput(), id: 'old-assignment' }];
   const { state, dropped } = schema.normaliseState(legacy);
-  assert.equal(state.version, 5);
+  assert.equal(state.version, schema.SCHEMA_VERSION);
   assert.equal(dropped, 0);
   const normalised = state.workspaces.profile_me;
   assert.deepEqual(normalised.events.map((event) => event.id), workspace.events.map((event) => event.id));
