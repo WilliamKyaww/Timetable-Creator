@@ -13,6 +13,8 @@ import { html } from '../lib/html.js';
 import { groupBy } from '../lib/utils.js';
 import { openEventDetails } from '../components/event-details.js';
 import { saveMove } from '../components/event-move.js';
+import { googleSyncButton, refreshGoogleSyncButton } from '../components/google-sync-button.js';
+import { onGoogleStatus } from '../core/google-sync.js';
 import { bindTaskActions } from '../components/task-actions.js';
 import { renderTaskRow } from '../components/task-card.js';
 import {
@@ -40,6 +42,7 @@ const COMPACT_QUERY = window.matchMedia('(max-width: 640px)');
 
 let el = null;
 let resizeObserver = null;
+let stopWatchingGoogle = null;
 // How many items fit in a month cell; measured from the rendered grid so the
 // whole month fits on screen whatever its height.
 let monthCapacity = DEFAULT_MONTH_CAPACITY;
@@ -213,6 +216,7 @@ function render() {
         ${MODES.map((item) => html`<button type="button" data-mode="${item.id}" aria-pressed="${String(item.id === mode)}">${item.label}</button>`)}
       </div>
       <div class="calendar-bar__actions">
+        ${googleSyncButton()}
         <button type="button" class="btn btn--secondary" data-action="add-task">${icon('flag')}Deadline</button>
         <button type="button" class="btn btn--primary" data-action="add-event">${icon('plus')}New event</button>
       </div>
@@ -354,6 +358,7 @@ export default {
       if (el && mode === 'month') fitMonth();
     });
     resizeObserver.observe(el);
+    stopWatchingGoogle = onGoogleStatus(() => refreshGoogleSyncButton(el));
   },
 
   render,
@@ -361,13 +366,18 @@ export default {
   unmount() {
     resizeObserver?.disconnect();
     resizeObserver = null;
+    stopWatchingGoogle?.();
+    stopWatchingGoogle = null;
     el = null;
   },
 
   tick() {
     if (!el) return;
     if (renderedDay !== todayISO()) render();
-    else updateNowLines(el);
+    else {
+      updateNowLines(el);
+      refreshGoogleSyncButton(el);
+    }
   },
 
   onKey(event) {

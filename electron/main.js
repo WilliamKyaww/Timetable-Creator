@@ -10,6 +10,7 @@ import { app, BrowserWindow, ipcMain, Menu, nativeTheme, net, protocol, screen, 
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { registerGoogleCalendar } from './google/index.js';
 
 const ROOT = app.getAppPath();
 // The origin and app ID keep the app's original name, Termwise. The origin
@@ -205,6 +206,9 @@ if (!app.requestSingleInstanceLock()) {
       nativeTheme.themeSource = setting;
       windowState.theme = setting;
     });
+
+    // Signing in to Google and syncing the Temporal calendar (Settings → Google Calendar).
+    registerGoogleCalendar({ origin: ORIGIN, appRoot: ROOT, getWindow: () => win });
 
     createWindow();
   });

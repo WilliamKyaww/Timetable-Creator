@@ -488,3 +488,35 @@
 .event-form__weeks {
   align-items: start;
 }
+
+/* Google Calendar status button (components/google-sync-button.js) */
+
+.gcal-button {
+  position: relative;
+}
+
+.gcal-button__dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+}
+
+.gcal-button--ok .gcal-button__dot {
+  background: var(--success);
+}
+
+.gcal-button--busy .gcal-button__dot {
+  background: var(--accent);
+}
+
+.gcal-button--warn .gcal-button__dot {
+  background: var(--warning);
+}
+
+.gcal-button--off .gcal-button__dot {
+  display: none;
+}

@@ -1,6 +1,7 @@
 // Application entry point.
 
 import { initClock, onClockChange } from './core/clock.js';
+import { initGoogleSync } from './core/google-sync.js';
 import { currentView, initRouter, refreshView, registerView } from './core/router.js';
 import { initStore, onSaveError } from './core/store.js';
 import { now } from './lib/dates.js';
@@ -63,6 +64,7 @@ function start() {
   initShortcuts();
   startTicker();
   onClockChange(refreshView);
+  initGoogleSync();
 
   onSaveError((message) => toast(message, { type: 'error', duration: 8000 }));
   if (corrupted) {

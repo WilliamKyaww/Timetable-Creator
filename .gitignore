@@ -13,6 +13,10 @@ Thumbs.db
 .env
 .env.*
 
+# Google Cloud OAuth clients (see README → Google Calendar setup)
+electron/google-oauth.json
+client_secret_*.json
+
 # Personal data — never commit.
 # Timetables, exported backups and source documents contain your schedule,
 # modules, lecturers, locations and notes. Keep them in /timetables/ or /private/.

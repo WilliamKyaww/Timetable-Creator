@@ -1,6 +1,6 @@
 # Temporal
 
-A student timetable, calendar, weekly planner and task manager in one place. It's a Windows desktop app with no account and no backend. Everything stays on your computer.
+A student timetable, calendar, weekly planner and task manager in one place. It's a Windows desktop app with no account and no backend. Everything stays on your computer, unless you choose to connect Google Calendar.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
@@ -54,6 +54,17 @@ Temporal gives you one connected system for a university term. For example, you 
 - Due times appear alongside task titles. Completed assignments keep their calendar deadline. Assignments without a due date stay in Tasks without creating a deadline.
 - Filters for all event categories, plus tasks, deadlines, module and event type. These filters still apply to included records.
 - Personal events (dentist, birthdays, travel…) and deadlines are easy to spot across the month
+- A cloud button in the header shows whether Google Calendar is up to date, and opens its settings
+
+**Google Calendar**
+- **Settings → Google Calendar → Connect** adds your timetable and deadlines to Google Calendar, so they're on your phone. You sign in with Google in your browser, and Temporal never sees your password.
+- Temporal adds a calendar of its own, called **Temporal**, and only asks for Google's narrowest calendar permission: it can manage calendars it created and can't see or change your other calendars.
+- It sends everything on the Calendar page, plus (each with its own switch) every class on your timetable and dated tasks and deadlines. With more than one profile, you choose whose timetable goes to Google.
+- A weekly class becomes one repeating Google event. Teaching weeks, breaks and skipped weeks match the timetable exactly. Module colours map to the nearest Google colour, and deadlines are red.
+- Changes reach Google a few seconds after you make them, as well as when Temporal starts and when you choose **Sync now**. If you're offline, it tries again later.
+- Sync is one way: make changes in Temporal. Anything edited in Google Calendar is replaced the next time that item syncs. Deleting the Temporal calendar in Google is fine: it's recreated on the next sync.
+- **Disconnect** forgets your Google sign-in on this computer and can delete the Temporal calendar from Google too.
+- It needs a free Google Cloud OAuth client, set up once. See [Google Calendar setup](#google-calendar-setup).
 
 **Weekly planner**
 - Goals for the week, with progress
@@ -171,6 +182,22 @@ The UI suite uses synthetic records, reloads the actual app and saves review cap
 
 **First run:** the dashboard walks you through adding modules, classes and deadlines. If you just want to explore, choose **Load sample data** on the dashboard or in **Settings → Data**. It creates a demo term based on today's date.
 
+### Google Calendar setup
+
+Temporal talks to Google straight from your computer, with no server in between. Google needs to know which app is asking, so it needs an **OAuth client** from a Google Cloud project. Creating one is free and takes about five minutes:
+
+1. [Create a Google Cloud project](https://console.cloud.google.com/projectcreate), e.g. "Temporal".
+2. [Enable the Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) for it.
+3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), choose **Get started**: app name "Temporal", your email address, audience **External**.
+4. Under [Audience](https://console.cloud.google.com/auth/audience), choose **Publish app**. Left in "Testing", Google expires Temporal's access every 7 days.
+5. Under [Clients](https://console.cloud.google.com/auth/clients/create), create a **Desktop app** client and download its JSON file. Google only shows the client secret once.
+
+Then either:
+- **Build it in** so nobody else has to do this: save the JSON file as `electron/google-oauth.json` and run `npm run dist`. Users then just choose **Connect**. The file is git-ignored, so it never reaches the repository.
+- **Or add it in the app:** **Settings → Google Calendar → Set up Google Calendar…** walks through the same steps and accepts the JSON file (or the pasted client ID and secret). This overrides a built-in client.
+
+Google may say it "hasn't verified this app" while signing in. That's expected for a project you set up yourself: choose **Advanced → Go to Temporal (unsafe)**. Google's [verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification) is only worth doing if you share Temporal widely.
+
 ### Personal timetables and backups
 
 Keep personal timetable files and exported backups in a `timetables/` or `private/` folder at the project root. These folders are **git-ignored**, as are exported `temporal-*.json` (and older `termwise-*.json`) backups and PDFs, so your schedule, modules and notes never end up in a commit.
@@ -220,6 +247,9 @@ package.json               Scripts (`npm start`, `npm run dist`) and the install
 electron/
   main.js                  Desktop shell: window, app:// protocol, shortcuts, links, single instance
   preload.cjs              The small bridge the page can use (window.temporalDesktop)
+  google/                  Google Calendar: index.js (IPC, settings, encrypted tokens), oauth.js (sign-in
+                           with PKCE and a 127.0.0.1 listener), calendar-api.js (API client and sync)
+  google-oauth.json        Optional built-in OAuth client (git-ignored; see Google Calendar setup)
 assets/                    App icon, favicon and the Inter font (self-hosted, OFL licence)
 docs/screenshots/          Images used in this README
 timetables/                Ready-to-import timetables (Settings → Data → Import)
@@ -245,9 +275,11 @@ js/
     clock.js               Simulated date and time for testing (Settings → Developer)
     format.js              Time formatting that follows the user's settings
     ui-prefs.js            View preferences for each device (filters, calendar mode)
+    google-sync.js         When to sync Google Calendar (after changes, at start-up, Sync now)
   models/                  Domain logic, one file per record type
     events.js  occurrences.js  tasks.js  boards.js  modules.js  notes.js  terms.js
     event-types.js  planner.js  progress.js  profiles.js  settings.js  sample-data.js
+    google-calendar.js     What goes to Google Calendar, as Calendar API events (pure)
   lib/                     Pure helpers with no app state
     html.js                Tagged template that escapes everything by default
     dates.js  utils.js  dom.js  markdown.js
@@ -256,10 +288,10 @@ js/
   ui/                      App-wide UI: modal, toast, menu, forms, icons, search, shell, shortcuts, theme, quick-add
   components/              Pieces shared between views: time grid, task card, task actions, event details,
                            profile switcher, board switcher, module colour menu, import dialog,
-                           study progress card
+                           study progress card, Google Calendar status button
   forms/                   Event, task, module and teaching-plan forms
   views/                   One module per page: dashboard, timetable, calendar, planner, tasks, modules, progress,
-                           notes, settings
+                           notes, settings (with settings-sections.js and settings-google.js)
 ```
 
 ### How it fits together
@@ -369,6 +401,8 @@ Modules have `{ id, name, code, lecturer, colour, description, teaching }`.
 
 Study progress stores one stage per session: `attended`, `reviewed`, `revised`, `tested`, `confident`, or `skipped` for a session that didn't run. Sessions with no progress aren't stored. Notes have `{ id, title, content, tags, moduleId, taskId, eventId, project, pinned, createdAt, updatedAt }`. Dates are stored as local `YYYY-MM-DD` strings and times as `HH:MM`, so they never shift between time zones.
 
+Google Calendar sync (`models/google-calendar.js`) starts from the same rules and adds the Classes and Deadlines and tasks switches; an explicit Add to Calendar choice always wins. Each Google event carries private properties naming its record (`temporalKey`, e.g. `event:evt_…`) and a hash of what was written (`temporalHash`). A sync lists the Temporal calendar once and only inserts, rewrites or deletes what differs, so nothing about the sync is stored in your data, and running it twice changes nothing.
+
 Calendar inclusion is resolved by `eventIncludedInCalendar()` and `taskIncludedInCalendar()` in the existing models. `js/models/calendar.js` collects original event occurrences and task records for all three Calendar views; it never creates a second calendar collection. The forms preserve `null` until the checkbox is changed, so an unrelated edit does not freeze a default or erase an explicit opt-out. Changing a task's kind keeps its preference: dated ordinary tasks already appeared on Calendar before this feature.
 
 ## Persistence, backup and restore
@@ -376,6 +410,7 @@ Calendar inclusion is resolved by `eventIncludedInCalendar()` and `taskIncludedI
 - Data is saved to **localStorage** under `termwise:data` straight after every change. The keys keep the app's old name on purpose (see [Name](#name)). Several changes made at once are written together. Reloading or restarting the app keeps everything.
 - The app keeps localStorage in its own folder, `%APPDATA%\Temporal` (with the window size and position in `window-state.json`). If you used the app when it was called Termwise, it moves `%APPDATA%\Termwise` there the first time it starts; if that folder is in use (an old copy is still open), it uses it where it is. Uninstalling or reinstalling doesn't remove it, and clearing your web browser's data doesn't touch it.
 - View preferences (calendar mode, filters, the board you last opened in each profile) are stored separately under `termwise:ui`, and the theme under `termwise:theme` so it can be applied before the page first paints.
+- The Google Calendar connection is kept in `%APPDATA%\Temporal\google-calendar.json`: your choices, the Google account and calendar, and a refresh token encrypted with Windows' data protection (Electron `safeStorage`), so only your Windows account can read it. It's per computer, so it isn't in backups. The page never sees the tokens.
 - If the stored data is ever unreadable, Temporal starts a fresh planner **and keeps the unreadable copy** under a separate key rather than overwriting it.
 
 **Export:** *Settings → Data → Export* saves every profile as `temporal-backup-YYYY-MM-DD.json`, and asks where to save it. *Settings → Profiles → Export* (download icon) saves a single profile, for example to share with a friend.
@@ -401,6 +436,7 @@ The app itself is plain HTML, CSS and JavaScript (ES modules, no framework, no b
 
 The desktop shell (`electron/main.js`) serves the files from a private `app://termwise/` address rather than `file://`, which lets ES modules and localStorage work normally. It also:
 - keeps the page sandboxed with no Node.js access
+- signs in to Google and calls the Calendar API itself, so tokens stay out of the page
 - opens links from notes in your default browser
 - denies permission requests
 - makes the Windows title bar follow the app's light/dark theme
@@ -426,7 +462,7 @@ See [the development backlog](docs/backlog.md) for completed work and remaining 
 
 The architecture leaves room for the following. None of these are implemented yet:
 
-- ICS import and export; Google Calendar and Outlook sync
+- ICS import and export; Outlook sync; showing Google Calendar events in Temporal (Google sync is one way for now)
 - Importing a university timetable directly from the timetable website (for now, a backup file like the one in `timetables/` does the job)
 - Showing two profiles side by side to find shared free time
 - More recurrence rules (daily, custom weekdays, monthly), recurring tasks and editing a single occurrence

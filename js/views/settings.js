@@ -18,6 +18,10 @@ import {
   handleDeveloperClick, handleProfileClick, handleTermChange, handleTermClick,
   renderDeveloperSection, renderProfilesSection, renderTermsSection,
 } from './settings-sections.js';
+import {
+  handleGoogleChange, handleGoogleClick, refreshGoogleSection, renderGoogleSection,
+} from './settings-google.js';
+import { onGoogleStatus } from '../core/google-sync.js';
 import { options } from '../ui/forms.js';
 import { icon } from '../ui/icons.js';
 import { confirmDialog } from '../ui/modal.js';
@@ -34,6 +38,7 @@ const WEEK_STARTS = [
 
 let el = null;
 let hourError = '';
+let stopWatchingGoogle = null;
 
 function segmented(name, items, selected, label) {
   return html`
@@ -156,6 +161,8 @@ function render() {
         </div>
       </section>
 
+      ${renderGoogleSection()}
+
       <section class="card settings-section" aria-labelledby="set-types">
         <div class="card__header">
           <h2 class="card__title" id="set-types">${icon('layers')}Event types</h2>
@@ -201,7 +208,7 @@ function render() {
       <section class="card settings-section" aria-labelledby="set-about">
         <div class="card__header"><h2 class="card__title" id="set-about">${icon('info')}About</h2></div>
         <div class="card__body">
-          <p class="muted-text">Temporal stores your data on this computer — nothing is sent anywhere. Export regularly if you rely on it.</p>
+          <p class="muted-text">Temporal stores your data on this computer. Nothing is sent anywhere unless you connect Google Calendar, which only receives what goes in its Temporal calendar. Export regularly if you rely on it.</p>
           <div class="settings-about__actions">
             <button type="button" class="btn btn--ghost btn--sm" data-action="shortcuts">${icon('keyboard')}Keyboard shortcuts</button>
           </div>
@@ -314,7 +321,7 @@ export default {
 
     el.addEventListener('change', (event) => {
       const { target } = event;
-      if (handleTermChange(target)) return;
+      if (handleTermChange(target) || handleGoogleChange(target)) return;
       if (target.dataset.setting) handleSettingChange(target);
       else if (target.dataset.action === 'import') importBackup(target);
       else if (target.dataset.typeColour) updateEventType(target.dataset.typeColour, { colour: target.value });
@@ -327,7 +334,7 @@ export default {
     });
 
     el.addEventListener('click', async (event) => {
-      if (handleProfileClick(event) || handleDeveloperClick(event) || await handleTermClick(event)) return;
+      if (handleProfileClick(event) || handleDeveloperClick(event) || handleGoogleClick(event) || await handleTermClick(event)) return;
       const del = event.target.closest('[data-type-delete]');
       if (del) {
         removeType(del.dataset.typeDelete);
@@ -350,6 +357,8 @@ export default {
 
     render();
     scrollToSection(params[0]);
+    // Sync status changes only redraw the Google Calendar card.
+    stopWatchingGoogle = onGoogleStatus(() => refreshGoogleSection(el));
   },
 
   update(params) {
@@ -359,7 +368,14 @@ export default {
 
   render,
 
+  /** Keeps "synced 2 minutes ago" current. */
+  tick() {
+    refreshGoogleSection(el);
+  },
+
   unmount() {
+    stopWatchingGoogle?.();
+    stopWatchingGoogle = null;
     el = null;
   },
 };

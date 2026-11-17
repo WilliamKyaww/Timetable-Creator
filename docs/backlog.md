@@ -64,3 +64,34 @@ The longer-term product roadmap remains in [README.md](../README.md#roadmap).
 
 Implementation details and validation results:
 [session journal](journal/2026-10-12.md).
+
+## Google Calendar sync — 17 November 2026
+
+- [x] One-way sync into a dedicated **Temporal** calendar, created with the
+  narrow `calendar.app.created` scope (no access to other calendars).
+- [x] Sign-in in the system browser: OAuth for installed apps with PKCE, a
+  one-off 127.0.0.1 listener, the granted scope checked, and the refresh
+  token encrypted with `safeStorage` in the main process only.
+- [x] Stateless reconcile: `temporalKey`/`temporalHash` private extended
+  properties; insert, rewrite or delete only what differs; ignore single
+  occurrences changed in Google; recreate a deleted calendar; retry 429/5xx
+  and refresh a 401 once; keep going when Google rejects one event.
+- [x] Weekly events as one RRULE with EXDATEs taken from `occursOn()`, so
+  teaching weeks, breaks, skipped dates and intervals match exactly.
+- [x] Settings card for every state (setup, connect, waiting for the
+  browser, connected, reconnect), guided Google Cloud setup that accepts the
+  downloaded JSON, profile and Classes / Deadlines and tasks switches,
+  Sync now, Disconnect with optional calendar removal, Calendar header
+  status button. Auto-sync 3 s after changes, at start-up and when online.
+- [x] 16 Node tests: mapping checked date by date against `occursOn()`,
+  reconcile, API retries/refresh, PKCE, token exchange and a real loopback
+  round trip. Existing Node and Electron UI suites still pass. Real IPC
+  handlers exercised in a disposable profile; every card state captured
+  in light, dark and phone widths.
+- [ ] Connect a real Google account end to end. Needs an OAuth client
+  (README → Google Calendar setup); no Google credentials were available
+  to the agent, so Google itself was replaced by fakes in the tests.
+- [ ] Rebuild the installer (`npm run dist`) and check an installed copy
+  keeps the connection across restarts.
+- [ ] Possible next steps: read-only overlay of Google events in Temporal;
+  per-category reminders; Google event IDs derived from record IDs.
